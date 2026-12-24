@@ -9,7 +9,7 @@ window.ASSETS={
  },
  "env_hall.jpg": {
   "url": "files/env_hall.jpg",
-  "size": 12297
+  "size": 12548
  },
  "env_kit.jpg": {
   "url": "files/env_kit.jpg",
@@ -21,27 +21,27 @@ window.ASSETS={
  },
  "env_stair.jpg": {
   "url": "files/env_stair.jpg",
-  "size": 14164
+  "size": 14302
  },
  "env_uhal.jpg": {
   "url": "files/env_uhal.jpg",
-  "size": 13140
+  "size": 13410
  },
  "env_uizb.jpg": {
   "url": "files/env_uizb.jpg",
-  "size": 13058
+  "size": 13330
  },
  "env_ukuc.jpg": {
   "url": "files/env_ukuc.jpg",
-  "size": 15385
+  "size": 15498
  },
  "env_ukup.jpg": {
   "url": "files/env_ukup.jpg",
-  "size": 15813
+  "size": 16137
  },
  "env_usof.jpg": {
   "url": "files/env_usof.jpg",
-  "size": 15794
+  "size": 15989
  },
  "env_zad.jpg": {
   "url": "files/env_zad.jpg",
@@ -57,7 +57,7 @@ window.ASSETS={
  },
  "lm_bath.jpg": {
   "url": "files/lm_bath.jpg",
-  "size": 296709
+  "size": 343476
  },
  "lm_bed.jpg": {
   "url": "files/lm_bed.jpg",
@@ -69,7 +69,7 @@ window.ASSETS={
  },
  "lm_hall.jpg": {
   "url": "files/lm_hall.jpg",
-  "size": 435565
+  "size": 456752
  },
  "lm_kit.jpg": {
   "url": "files/lm_kit.jpg",
@@ -81,7 +81,7 @@ window.ASSETS={
  },
  "lm_uhal.jpg": {
   "url": "files/lm_uhal.jpg",
-  "size": 598852
+  "size": 603886
  },
  "lm_uizb.jpg": {
   "url": "files/lm_uizb.jpg",
@@ -89,15 +89,15 @@ window.ASSETS={
  },
  "lm_ukuc.jpg": {
   "url": "files/lm_ukuc.jpg",
-  "size": 540661
+  "size": 556139
  },
  "lm_ukup.jpg": {
   "url": "files/lm_ukup.jpg",
-  "size": 437471
+  "size": 508799
  },
  "lm_usof.jpg": {
   "url": "files/lm_usof.jpg",
-  "size": 625548
+  "size": 713993
  },
  "lm_zad.jpg": {
   "url": "files/lm_zad.jpg",
@@ -115,7 +115,7 @@ window.ASSETS={
  },
  "pano_hall.jpg": {
   "url": "files/pano_hall.jpg",
-  "size": 38902,
+  "size": 496917,
   "lazy": 1
  },
  "pano_kit.jpg": {
@@ -130,32 +130,32 @@ window.ASSETS={
  },
  "pano_stair.jpg": {
   "url": "files/pano_stair.jpg",
-  "size": 32258,
+  "size": 329700,
   "lazy": 1
  },
  "pano_uhal.jpg": {
   "url": "files/pano_uhal.jpg",
-  "size": 33635,
+  "size": 459951,
   "lazy": 1
  },
  "pano_uizb.jpg": {
   "url": "files/pano_uizb.jpg",
-  "size": 39540,
+  "size": 522052,
   "lazy": 1
  },
  "pano_ukuc.jpg": {
   "url": "files/pano_ukuc.jpg",
-  "size": 32962,
+  "size": 368886,
   "lazy": 1
  },
  "pano_ukup.jpg": {
   "url": "files/pano_ukup.jpg",
-  "size": 37457,
+  "size": 364922,
   "lazy": 1
  },
  "pano_usof.jpg": {
   "url": "files/pano_usof.jpg",
-  "size": 33067,
+  "size": 386046,
   "lazy": 1
  },
  "pano_zad.jpg": {

@@ -18,14 +18,14 @@ const ROOMS = [
   { id: 'zad', n: 'Zádverie', a: '5,04 m²', at: [1462, 1088, 176] },
   { id: 'hall', n: 'Chodba', a: '8,93 m²', at: [1215, 1165, -90] },
   { id: 'bath', n: 'Kúpeľňa', a: '6,45 m²', at: [585, 1360, -128] },
-  { id: 'wc', n: 'WC', a: '1,05 m²', at: [560, 1540, 92], pano: 'bath' },
-  { id: 'stair', n: 'Schodisko', a: '5,78 m²', at: [882, 1120, -90] },
-  { id: 'usof', n: 'Izba s posteľou Sofia', a: '19,1 m²', at: [1128, 955, -14], f: 1 },
+  { id: 'wc', n: 'WC', a: '1,05 m²', at: [560, 1540, 92], pano: 'bath', py: 137 },
+  { id: 'stair', n: 'Schodisko', a: '5,78 m²', at: [882, 1120, -90], py: 78 },
+  { id: 'usof', n: 'Izba s posteľou Sofia', a: '19,1 m²', at: [1128, 955, -14], f: 1, py: 72 },
   { id: 'uizb', n: 'Ľavá izba', a: '20,4 m²', at: [735, 895, -42], f: 1 },
   { id: 'uhal', n: 'Horná chodba', a: '11,6 m²', at: [1265, 1165, -90], f: 1 },
   { id: 'ukup', n: 'Horná kúpeľňa', a: '7,9 m²', at: [600, 1420, -120], f: 1 },
   { id: 'ukuc', n: 'Horná kuchyňa', a: '11,2 m²', at: [1150, 1420, -100], f: 1 },
-  { id: 'uspa', n: 'Špajza', a: '1,9 m²', at: [1262, 1342, 90], pano: 'ukuc', f: 1 },
+  { id: 'uspa', n: 'Špajza', a: '1,9 m²', at: [1262, 1342, 90], pano: 'ukuc', py: 62, f: 1 },
 ];
 const RECT = [{ wc: [[538, 1468, 657, 1606]], stair: [[283, 1045, 900, 1157], [283, 1157, 545, 1263]], ...Object.fromEntries(Object.entries(L.rooms).map(([k, r]) => [k, [r]])) },
   { ...L.rooms2, ukuc: [L.rooms2.ukuc[0]], uspa: [L.rooms2.ukuc[1]] }];
@@ -233,7 +233,7 @@ async function setMode(m, k) {
     if (m === 'pano') {
       const want = ROOMS.find(r => r.id === (k || cur)), key = want.pano || want.id;
       if (key !== panoK) { const im = await image('pano_' + key + '.jpg'), t = new THREE.Texture(im); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; if (panoDome.material.uniforms.t.value) panoDome.material.uniforms.t.value.dispose(); panoDome.material.uniforms.t.value = t; panoK = key; }
-      if (mode !== 'pano') { look.yaw = pl.yaw; look.pitch = 0; } if (k && want.id === 'wc') look.yaw = -2.4; setRoom(want.id);
+      if (mode !== 'pano') { look.yaw = pl.yaw; look.pitch = 0; } if (k) { look.yaw = -(want.py ?? want.at[2]) * Math.PI / 180; look.pitch = -.05; } setRoom(want.id);
     }
     if (mode === 'pano' && m === 'walk' && cur) { const p = PANO[ROOMS.find(r => r.id === cur).pano || cur]; if (cur === 'stair') place('stair'); else { const y = floorOf(cur) * FL2; if (free(p[0], p[2], y)) { pl.x = p[0]; pl.z = p[2]; pl.y = pl.eyeY = y; } else place(cur); } pl.yaw = look.yaw; pl.pitch = look.pitch; }
     mode = m; const top = m === 'top'; house.visible = m !== 'pano'; skyDome.visible = m === 'walk'; panoDome.visible = m === 'pano'; topMode.length = 0; if (top) topMode.push(clip);
