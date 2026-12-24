@@ -29,10 +29,18 @@ const ROOMS = [
   { id: 'pkuc', n: 'Letná kuchynka', a: '20,9 m²', at: [880, 540, 150], f: -1, py: 165 },
   { id: 'pkup', n: 'Kúpeľka', a: '2,9 m²', at: [422, 812, -145, -.3], f: -1, py: -140 },
   { id: 'pdie', n: 'Pivnica s náradím', a: '5,0 m²', at: [1478, 1068, 178, -.12], f: -1, py: 180 },
+  { id: 'von', n: 'Ulica', a: 'pred domom', at: [1610, 2330, -24, .1], f: 2, py: -30 },
+  { id: 'vst', n: 'Vchod', a: 'za bránkou', at: [1470, 1985, -8, .04], f: 2, py: -8 },
+  { id: 'pred', n: 'Predsieň', a: 'schodíky k dverám', at: [1455, 1598, 0, -.05], f: 2, h: -.525, py: 0 },
+  { id: 'dvor', n: 'Dvor', a: 'pod viničom', at: [1880, 690, -92, .04], f: 2, py: -80 },
+  { id: 'zahr', n: 'Záhrada', a: 'za domom', at: [1500, 60, -140, .1], f: 2, py: 60 },
+  { id: 'balk', n: 'Balkón', a: 'na poschodí', at: [1500, 1240, 20, -.05], f: 2, h: FL2 - .02, py: 60 },
 ];
 const RECT = { 0: { stair: [[283, 1045, 900, 1157], [283, 1157, 545, 1263]], ...Object.fromEntries(Object.entries(L.rooms).map(([k, r]) => [k, [r]])) },
+  2: { von: [[-1600, 2060, 3400, 3100]], vst: [[1375, 1655, 1770, 2060]], pred: [[1380, 1418, 1537, 1655]], dvor: [[1399, 300, 2300, 1012]], zahr: [[-330, -300, 214, 2060], [214, 1674, 1370, 2060], [-330, -300, 2300, 291], [1662, 1012, 2300, 1655], [1770, 1655, 2300, 2060]] },
   1: { ...L.rooms2, ubed: [L.rooms2.ubed[0]], usat: [L.rooms2.ubed[1]] }, [-1]: L.rooms3 };
 const roomAt = (px, py, f) => {
+  if (f === 2 && pl.out && pl.y > 2) return 'balk';
   const d = k => Math.min(...RECT[f][k].map(r => Math.max(r[0] - px, px - r[2], 0) + Math.max(r[1] - py, py - r[3], 0)));
   return Object.keys(RECT[f]).reduce((b, k) => d(k) < d(b) ? k : b);
 };
@@ -66,7 +74,7 @@ const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
   `vec3 CustomToneMapping( vec3 color ) { vec3 c = AgXToneMapping( color ); c = pow( c, vec3( 1.0 / 2.2 ) ); float l = dot( c, vec3( .2126, .7152, .0722 ) ); c = mix( vec3( l ), c, 1.04 ); c = clamp( ( c - .5 ) * 1.12 + .515, 0., 1. ); return pow( c, vec3( 2.2 ) ); }`);
 renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 1.19; renderer.localClippingEnabled = true;
-const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .04, 80); camera.rotation.order = 'YXZ';
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(68, 1, .04, 160); camera.rotation.order = 'YXZ';
 let maxDpr = touch ? 1.5 : 2;
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, maxDpr)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 82 : 66; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
@@ -80,6 +88,8 @@ const mapsChunk = `
 #if defined( RE_IndirectDiffuse )
   #ifdef USE_LIGHTMAP
     vec3 lmc = pow( texture2D( lightMap, vLightMapUv ).rgb, vec3( 2.2 ) ) * 6.0;
+  #elif defined( VONKU )
+    vec3 nw = inverseTransformDirection( geometryNormal, viewMatrix ); vec3 lmc = mix( vec3( .22, .26, .2 ), vec3( .50, .59, .78 ), nw.y * .5 + .5 ) + vec3( 1.337, 1.257, 1.15 ) * max( dot( nw, vec3( .451, .712, .538 ) ), 0. );
   #else
     vec3 lmc = vec3( .5 );
   #endif
@@ -102,7 +112,7 @@ const skyMat = (map, hdr) => new THREE.ShaderMaterial({ side: THREE.BackSide, de
   fragmentShader: `varying vec3 d; uniform sampler2D t; ${equi} void main(){ vec3 c = textureLod( t, eq( normalize( d ) ), 0. ).rgb; ${hdr ? 'gl_FragColor = vec4( pow( c, vec3( 2.2 ) ) * 16., 1. );\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n' : 'gl_FragColor = vec4( c, 1. );'} }` });
 
 const probes = {}, flames = [], mirrors = [], clip = new THREE.Plane(new THREE.Vector3(0, -1, 0), H - .02);
-const overviewOnly = []; let house;
+const OUTR = ['von', 'ter', 'tyc', 'dal']; let house;   // skupiny exteriéru
 
 async function envMap(k, pm) {
   const im = await image('env_' + k + '.jpg'), W = im.width, Hh = im.height, c = document.createElement('canvas'); c.width = W; c.height = Hh;
@@ -121,12 +131,13 @@ async function load() {
     else if ((m = f.match(/^env_(\w+)\.jpg$/))) jobs.push(envMap(m[1], pm).then(t => env[m[1]] = t));
   }
   add(tex, 'flame', 'flame.jpg'); let sky; jobs.push(image('sky.jpg').then(im => { sky = new THREE.Texture(im); sky.needsUpdate = true; sky.generateMipmaps = false; sky.minFilter = THREE.LinearFilter; }));
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup, gub, glo, gdo, gba; jobs.push(grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g), grab('zmeny.glb').then(b => gl.parseAsync(b, '')).then(g => gub = g), grab('lower.glb').then(b => gl.parseAsync(b, '')).then(g => glo = g), grab('dopln.glb').then(b => gl.parseAsync(b, '')).then(g => gdo = g), grab('kupelna.glb').then(b => gl.parseAsync(b, '')).then(g => gba = g));
+  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup, gub, glo, gdo, gba, gvo; jobs.push(grab('von.glb').then(b => gl.parseAsync(b, '')).then(g => gvo = g), grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g), grab('zmeny.glb').then(b => gl.parseAsync(b, '')).then(g => gub = g), grab('lower.glb').then(b => gl.parseAsync(b, '')).then(g => glo = g), grab('dopln.glb').then(b => gl.parseAsync(b, '')).then(g => gdo = g), grab('kupelna.glb').then(b => gl.parseAsync(b, '')).then(g => gba = g));
   await Promise.all(jobs); $('msg').textContent = 'Pripravujem miestnosti…'; await new Promise(r => setTimeout(r, 30));
   for (const k in L.rooms) { const r = L.rooms[k]; probes[k] = { b0: new THREE.Vector3(X(r[0]), 0, Z(r[1])), b1: new THREE.Vector3(X(r[2]), H, Z(r[3])), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
   for (const k in L.rooms2) { const q = L.rooms2[k], m = (i, f) => f(...q.map(r => r[i])); probes[k] = { b0: new THREE.Vector3(X(m(0, Math.min)), FL2, Z(m(1, Math.min))), b1: new THREE.Vector3(X(m(2, Math.max)), TOP2, Z(m(3, Math.max))), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
   for (const k in L.rooms3) { const q = L.rooms3[k], m = (i, f) => f(...q.map(r => r[i])); probes[k] = { b0: new THREE.Vector3(X(m(0, Math.min)), FB, Z(m(1, Math.min))), b1: new THREE.Vector3(X(m(2, Math.max)), FB + H1, Z(m(3, Math.max))), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
   probes.pext = { ...probes.psol }; probes.ext = { ...probes.hall }; probes.uext = { ...probes.uhal };
+  for (const k of ['von', 'ter', 'tyc', 'dal']) probes[k] = { b0: new THREE.Vector3(-300, -300, -300), b1: new THREE.Vector3(300, 300, 300), p: new THREE.Vector3(8, 1, 12), env: env.von };
   const cache = {}, whiteT = new THREE.Color();
   function material(name, room) {
     const key = name + '|' + room; if (cache[key]) return cache[key]; const d = MAT[name], pr = probes[room] || probes.hall; let m;
@@ -143,19 +154,20 @@ async function load() {
     else {
       m = patch(new THREE.MeshStandardMaterial({ color: d.c, roughness: d.r, metalness: d.m || 0, envMap: pr.env, lightMap: lm[room] || null }), pr);
       if (d.t) { m.map = d.t === 'star' || d.t === 'art' || d.t === 'leaf' ? tex[d.t + 'c'] : tex[d.t + 'c']; if (!d.only) { m.normalMap = tex[d.t + 'n']; m.normalScale.set(d.n, d.n); m.roughnessMap = tex[d.t + 'r']; } }
-      if (['glass', 'tint', 'frost', 'screen', 'mirror', 'black', 'ring', 'brass', 'chrome', 'beer', 'sklob'].includes(name) || room === 'pext' || room === 'ext' || room === 'uext') m.lightMap = null;
+      if (['glass', 'tint', 'frost', 'screen', 'mirror', 'black', 'ring', 'brass', 'chrome', 'beer', 'sklob', 'okno', 'mliec', 'tma'].includes(name) || room === 'pext' || room === 'ext' || room === 'uext') m.lightMap = null;
+      if (OUTR.includes(room) && !m.lightMap) m.defines.VONKU = '';
       if (d.a) { m.transparent = true; m.opacity = name === 'glass' ? .1 : name === 'sheer' ? .88 : name === 'sklob' ? .8 : d.a; m.depthWrite = false; }
-      if (['sheer', 'drape', 'leaf', 'frost', 'coat', 'glass', 'tint', 'duvet', 'duvetB', 'throw', 'shade'].includes(name)) m.side = THREE.DoubleSide;
+      if (['sheer', 'drape', 'leaf', 'frost', 'coat', 'glass', 'tint', 'duvet', 'duvetB', 'throw', 'shade', 'list', 'salvia', 'buxus', 'vinic'].includes(name)) m.side = THREE.DoubleSide;
     }
     if (name !== 'cap') m.clippingPlanes = topMode;
     return cache[key] = m;
   }
-  house = new THREE.Group(); const parts = [gltf.scene, gup.scene, gub.scene, glo.scene, gdo.scene, gba.scene]; house.add(...parts); const list = []; house.traverse(o => o.isMesh && list.push(o));
+  house = new THREE.Group(); const parts = [gltf.scene, gup.scene, gub.scene, glo.scene, gdo.scene, gba.scene, gvo.scene]; house.add(...parts); const list = []; house.traverse(o => o.isMesh && list.push(o));
   for (const o of list) {
     const name = o.material.name.replace(/\.\d+$/, ''), nm = (o.parent && !parts.includes(o.parent) && !/^fx_/.test(o.name) ? o.parent.name : o.name), fx = nm.match(/^fx_[a-zA-Z]+_([a-z]+)/), room = fx ? fx[1] : nm.replace(/_\d+$/, '');
     o.material = material(name, room); o.matrixAutoUpdate = false; o.updateMatrix();
-    o.userData.f = room[0] === 'u' ? 1 : room[0] === 'p' ? -1 : 0; o.userData.top = name; if (name === 'cap' && room[0] === 'p') { o.userData.low = 1; o.position.y -= H1 - 1.9; o.updateMatrix(); } // rez suterénom je nižšie, aby bolo vidno do sauny
-    if (o.material.transparent) o.renderOrder = name === 'glass' ? 3 : name === 'flame' ? 2 : 1;
+    o.userData.f = OUTR.includes(room) ? 2 : room[0] === 'u' ? 1 : room[0] === 'p' ? -1 : 0; o.userData.old = /^[up]?ext$/.test(room); o.userData.top = name; if (name === 'cap' && room[0] === 'p') { o.userData.low = 1; o.position.y -= H1 - 1.9; o.updateMatrix(); } // rez suterénom je nižšie, aby bolo vidno do sauny
+    if (o.material.transparent) o.renderOrder = name === 'glass' ? 3 : name === 'okno' ? 4 : name === 'flame' ? 2 : 1;
     if (name === 'mirror') mirrors.push(o);
   }
   scene.add(house); house.updateMatrixWorld(true);
@@ -201,14 +213,33 @@ const steps = L.steps.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4], s[5]])
 const well = [[507, 890, 781, 995], [676, 833, 781, 890]].map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]);
 const well2 = L.well2.map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]), inside = [X(270), Z(345), X(1345), Z(1610)];
 const inR = (r, x, z) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3], RAD = .17;
-const pl = { x: 0, z: 0, y: 0, eye: 1.65, yaw: 0, pitch: 0, vx: 0, vz: 0 };
+const pl = { x: 0, z: 0, y: 0, eye: 1.65, yaw: 0, pitch: 0, vx: 0, vz: 0, out: false };
+// ----- vonku: terén, dlažba a schody, prekážky, prechod dverami (rovnaké čísla ako v src/outside.py) -----
+const PX = x => x * S + 233, PY = z => z * S + 310, prof = (P, y) => { if (y >= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (y >= P[i][0]) { const [a, p] = P[i - 1], [b, q] = P[i]; return q + (p - q) * (y - b) / (a - b); } return P[P.length - 1][1]; };
+const TW = [[2060, -.68], [1655, -1], [700, -2.5]], TE = [[2060, -.74], [1655, -1.12], [1260, -1.38], [1010, -2.4]];
+function ter(px, py) { if (py > 2060) return py < 2215 ? -.64 - .08 * (py - 2066) / 149 : py < 2232 ? -.68 : py < 3000 ? -.82 - .04 * (py - 2230) / 770 : -.7; let k = Math.min(1, Math.max(0, (px - 900) / 420)); k = k * k * (3 - 2 * k); return prof(TW, py) * (1 - k) + prof(TE, py) * k; }
+const ZP = -.525, BAL = FL2 - .02, SLAB = [[1381, 1657, 1560, 2060, -.565], [1375, 2052, 1566, 2068, -.5], [1381, 2068, 1560, 2215, -.6], [1560, 1680, 1604, 1800, -.74], [1604, 1680, 1650, 1800, -.91], [1539, 1440, 1662, 1679, -1.04], [1662, 1264, 1770, 1800, -1.09], ...[...Array(7)].map((_, i) => [1662, 1264 - (i + 1) * 36, 1770, 1264 - i * 36, -1.09 - .185 * (i + 1)]),
+  [1382, 1536, 1527, 1647, ZP], [1382, 1508, 1527, 1537.5, -.35], [1382, 1480, 1527, 1509.5, -.175], [1382, 1419, 1527, 1481.5, 0], [1381, 971, 1669, 1446, BAL], [1381, 1446, 1555, 1679, BAL], [173, 1674, 1380, 1716, -.93]].map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4]]);
+const obsOut = [[214, 291, 1399, 1000, -4, 9], [214, 1000, 1381.5, 1674, -4, 2.7], [214, 976, 1399, 1674, 2.75, 9], [1380, 976, 1660, 1420, -4, 2.7], [1537, 1400, 1660, 1437, -4, 2.7], [1526, 1420, 1543, 1656, -3, 2.6], [1381, 1646, 1537, 1657.5, -3, 2.6],
+  [1656, 970, 1670, 1447, 2.7, 4], [1402, 970, 1670, 980, 2.7, 4], [1548, 1433, 1670, 1447, 2.7, 4], [1548, 1433, 1560, 1680, 2.7, 4], [1399, 1668, 1560, 1680, 2.7, 4],
+  [1580, 325, 1590, 335], [1580, 745, 1590, 755], [1636, 476, 1644, 484], [1636, 856, 1644, 864], [1956, 476, 1964, 484], [1956, 856, 1964, 864], [1684, 324, 1756, 396], [1396, 340, 1462, 560], [1396, 740, 1462, 930], [1561, 1810, 1690, 2060], [-250, 360, 195, 445],
+  [-1700, 2020, -320, 2068], [2300, 2020, 3500, 2068], [-320, 2052, 1375, 2068], [1566, 2052, 2300, 2068], [1560, 1870, 1572, 2060], [1369, 1674, 1381, 2060], [-328, -310, -314, 2068], [2294, -310, 2308, 2068], [-328, -308, 2308, -294], [-1700, 2068, -1500, 3200], [3300, 2068, 3500, 3200], [-1700, 3000, 3500, 3200]].map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4] ?? -4, s[5] ?? 1.2]);
+// dvere: [plocha pred nimi, smer, výška, vonku?, kam x, y, výška, vonku?]
+const DOORS = [[[1388, 1655, 1502, 1690], [0, -1], -.565, true, 1452, 1604, ZP, true], [[1388, 1618, 1502, 1650], [0, 1], ZP, true, 1445, 1715, -.565, true], [[1398, 1416, 1510, 1446], [0, -1], 0, true, 1455, 1325, 0, false], [[1398, 1345, 1510, 1380], [0, 1], 0, false, 1455, 1460, 0, true],
+  [[1399, 597, 1432, 709], [-1, 0], -2.4, true, 1282, 653, FB, false], [[1298, 597, 1335, 709], [1, 0], FB, false, 1446, 653, null, true], [[1430, 943, 1517, 980], [0, 1], -2.4, true, 1473, 1078, FB, false], [[1430, 1030, 1517, 1066], [0, -1], FB, false, 1492, 915, null, true],
+  [[1396, 1049, 1434, 1124], [-1, 0], BAL, true, 1282, 1087, FL2, false], [[1296, 1049, 1335, 1124], [1, 0], FL2, false, 1444, 1087, BAL, true]].map(d => (d[0][d[1][0] < 0 ? 2 : d[1][0] > 0 ? 0 : d[1][1] < 0 ? 3 : 1] -= 12 * (d[1][0] + d[1][1]), d)); // o 10 cm hlbšie, aby reagovali spoľahlivo
+function doorAt(vx, vz) { const sp = Math.hypot(vx, vz), px = PX(pl.x), py = PY(pl.z); return sp < .3 ? null : DOORS.find(d => d[3] === pl.out && Math.abs(d[2] - pl.y) < .45 && px > d[0][0] && px < d[0][2] && py > d[0][1] && py < d[0][3] && (vx * d[1][0] + vz * d[1][1]) / sp > .6) || null; }
+function pass(d) { pl.x = X(d[4]); pl.z = Z(d[5]); pl.y = pl.eyeY = d[6] ?? ter(d[4], d[5]); pl.out = d[7]; pl.vx = pl.vz = 0; }
+function level(px, py) { let g = ter(px, py); for (const s of SLAB) if (s[4] < 2 && inR(s, X(px), Z(py))) g = Math.max(g, s[4]); return g; }
+function groundOut(x, z, y) { let g = ter(PX(x), PY(z)); for (const s of SLAB) if (inR(s, x, z)) { if (s[4] <= y + .26) g = Math.max(g, s[4]); else if (s[4] < y + 1.6) return null; } return g < y - .5 ? null : g; }
 function ground(x, z, y) { // výška pod nohami, null = neprejde
+  if (pl.out) return groundOut(x, z, y);
   let g = well.some(r => inR(r, x, z)) ? -9 : y < -1 ? FB : 0; if (y > FL2 - .25 && inR(inside, x, z) && !well2.some(r => inR(r, x, z))) return FL2;
   for (const s of steps) if (inR(s, x, z)) { if (s[5] <= y + .24) g = Math.max(g, s[5]); else if (s[4] < y + 1.5) return null; }
   return g < y - .5 ? null : g;
 }
 function free(x, z, y) {
-  for (const o of obs) { if (o[4] > y + 1.55 || o[5] < y + .22) continue; const dx = x - Math.max(o[0], Math.min(x, o[2])), dz = z - Math.max(o[1], Math.min(z, o[3])); if (dx * dx + dz * dz < RAD * RAD) return false; }
+  for (const o of pl.out ? obsOut : obs) { if (o[4] > y + 1.55 || o[5] < y + .22) continue; const dx = x - Math.max(o[0], Math.min(x, o[2])), dz = z - Math.max(o[1], Math.min(z, o[3])); if (dx * dx + dz * dz < RAD * RAD) return false; }
   return ground(x, z, y) !== null;
 }
 function move(dx, dz) {
@@ -217,7 +248,7 @@ function move(dx, dz) {
 }
 
 /* ---------- režimy ---------- */
-let mode = 'walk', fl = null, cur = '', panoK = '', orbit, panoDome; const look = { yaw: 0, pitch: 0 };
+let mode = 'walk', busy = false, fl = null, cur = '', panoK = '', orbit, panoDome; const look = { yaw: 0, pitch: 0 };
 const fade = async f => { const e = $('fade'); e.style.opacity = 1; await new Promise(r => setTimeout(r, 230)); try { await f(); } finally { e.style.opacity = 0; } };
 function hint(t, ms = 6000) { const h = $('hint'); h.textContent = t; h.style.opacity = 1; clearTimeout(hint.t); hint.t = setTimeout(() => h.style.opacity = 0, ms); }
 const HINT = { walk: touch ? 'Krúžkom vľavo chodíte, ťahaním po obraze sa rozhliadate' : 'Kliknite do obrazu a rozhliadajte sa myšou, chodí sa klávesmi W A S D', pano: 'Fotorealistický záber: ťahaním sa rozhliadate, dole vyberiete miestnosť', top: 'Ťahaním otáčate, kolieskom alebo prstami približujete' };
@@ -225,16 +256,24 @@ function ui() {
   for (const [b, m] of [['mWalk', 'walk'], ['mPano', 'pano'], ['mTop', 'top']]) $(b).setAttribute('aria-pressed', mode === m);
   $('joy').hidden = mode !== 'walk'; $('map').hidden = mode === 'top'; $('room').hidden = mode === 'top'; $('cross').style.opacity = 0;
 }
-function setFloor(f) { if (f === fl) return; fl = f; for (const [b, i] of [['fm', -1], ['f0', 0], ['f1', 1]]) $(b).setAttribute('aria-pressed', i === f); for (const b of $('rooms').children) b.hidden = floorOf(b.dataset.k) !== f; $('rooms').scrollLeft = 0; }
+function setFloor(f) { if (f === fl) return; fl = f; for (const [b, i] of [['fm', -1], ['f0', 0], ['f1', 1], ['fv', 2]]) $(b).setAttribute('aria-pressed', i === f); for (const b of $('rooms').children) b.hidden = floorOf(b.dataset.k) !== f; $('rooms').scrollLeft = 0; }
 function setRoom(k) { if (k === cur) return; cur = k; setFloor(floorOf(k)); const r = ROOMS.find(r => r.id === k); $('room').children[0].textContent = r.n; $('room').children[1].textContent = r.a; for (const b of $('rooms').children) { const on = b.dataset.k === k; b.setAttribute('aria-pressed', on); if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) b.parentNode.scrollTo({ left: b.offsetLeft - innerWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }); } }
-function place(k) { const a = ROOMS.find(r => r.id === k).at; pl.x = X(a[0]); pl.z = Z(a[1]); pl.y = yOf(floorOf(k)); pl.eyeY = pl.y; pl.yaw = -a[2] * Math.PI / 180; pl.pitch = a[3] ?? -.06; }
+function sight() { // zvonka sa v oknách odráža obloha, zvnútra je cez ne vidno záhradu
+  const o = mode === 'top' ? fl === 2 : pl.out; if (o === sight.o) return; sight.o = o; renderer.toneMappingExposure = o ? 1.02 : 1.19; for (const w of panes) w.visible = o; if (mode !== 'top') { camera.near = o ? .07 : .04; camera.updateProjectionMatrix(); }
+}
+const panes = [];
+function place(k) { const r = ROOMS.find(r => r.id === k), a = r.at; pl.out = r.f === 2; pl.vx = pl.vz = 0; pl.x = X(a[0]); pl.z = Z(a[1]); pl.y = pl.out ? r.h ?? level(a[0], a[1]) : yOf(floorOf(k)); pl.eyeY = pl.y; pl.yaw = -a[2] * Math.PI / 180; pl.pitch = a[3] ?? -.06; }
 function topView(top) { // rez podlažím: na prízemí sa skryje celé poschodie, na poschodí rez nad prízemím
-  clip.constant = (fl > 0 ? TOP2 : fl < 0 ? FB + 1.9 : H) - .02;
-  house.traverse(o => { const u = o.userData; if (u.top) o.visible = !top || u.f <= fl && !(u.top === 'ceil' && u.f === fl) && !(u.top === 'cap' && u.f < fl); if (u.low) o.visible = top && fl < 0; });
+  clip.constant = (fl === 2 ? 99 : fl > 0 ? TOP2 : fl < 0 ? FB + 1.9 : H) - .02;
+  house.traverse(o => { const u = o.userData; if (u.top) o.visible = top && fl === 2 ? !u.old && u.top !== 'cap' : !top ? !u.old : u.f !== 2 && u.f <= fl && !(u.top === 'ceil' && u.f === fl) && !(u.top === 'cap' && u.f < fl); if (u.low) o.visible = top && fl < 0; }); sight.o = null; sight();
+}
+function topCam() { // pohľad zhora na podlažie alebo na celý dom zvonka
+  const y = yOf(fl), port = innerWidth < innerHeight; skyDome.visible = fl === 2; scene.background = fl === 2 ? null : new THREE.Color('#d9cfc2');
+  if (fl === 2) { orbit.target.set(5.6, 1.6, 6); camera.position.set(port ? 25 : 18, port ? 17 : 11.5, port ? 34 : 24.5); } else { orbit.target.set(5.6, y, 5.4); camera.position.set(5.6, (port ? 22 : 12.2) + y, port ? 16 : 11.6); } orbit.update();
 }
 async function goFloor(f) {
-  if (f === fl) return; if (mode === 'top') return fade(() => { setRoom(['psol', 'liv', 'uhal'][f + 1]); place(cur); topView(true); camera.position.y += yOf(f) - orbit.target.y; orbit.target.y = yOf(f); orbit.update(); });
-  const k = ['psol', 'hall', 'uhal'][f + 1]; if (mode === 'pano') return setMode('pano', k); fade(() => place(k));
+  if (f === fl) return; if (mode === 'top') return fade(() => { setRoom(['psol', 'liv', 'uhal', 'von'][f + 1]); place(cur); topView(true); topCam(); });
+  const k = ['psol', 'hall', 'uhal', 'von'][f + 1]; if (mode === 'pano') return setMode('pano', k); fade(() => place(k));
 }
 async function setMode(m, k) {
   if (document.pointerLockElement) document.exitPointerLock();
@@ -244,10 +283,10 @@ async function setMode(m, k) {
       if (key !== panoK) { const im = await image('pano_' + key + '.jpg'), t = new THREE.Texture(im); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; if (panoDome.material.uniforms.t.value) panoDome.material.uniforms.t.value.dispose(); panoDome.material.uniforms.t.value = t; panoK = key; }
       if (mode !== 'pano') { look.yaw = pl.yaw; look.pitch = 0; } if (k) { look.yaw = -(want.py ?? want.at[2]) * Math.PI / 180; look.pitch = -.05; } setRoom(want.id);
     }
-    if (mode === 'pano' && m === 'walk' && cur) { const p = PANO[ROOMS.find(r => r.id === cur).pano || cur]; if (cur === 'stair') place('stair'); else { const y = yOf(floorOf(cur)); if (free(p[0], p[2], y)) { pl.x = p[0]; pl.z = p[2]; pl.y = pl.eyeY = y; } else place(cur); } pl.yaw = look.yaw; pl.pitch = look.pitch; }
+    if (mode === 'pano' && m === 'walk' && cur) { const p = PANO[ROOMS.find(r => r.id === cur).pano || cur]; if (cur === 'stair' || fl === 2) place(cur); else { pl.out = false; const y = yOf(floorOf(cur)); if (free(p[0], p[2], y)) { pl.x = p[0]; pl.z = p[2]; pl.y = pl.eyeY = y; } else place(cur); } pl.yaw = look.yaw; pl.pitch = look.pitch; }
     mode = m; const top = m === 'top'; house.visible = m !== 'pano'; skyDome.visible = m === 'walk'; panoDome.visible = m === 'pano'; topMode.length = 0; if (top) topMode.push(clip);
-    topView(top); scene.background = top ? new THREE.Color('#d9cfc2') : null; orbit.enabled = top; camera.near = top ? .5 : .04; camera.updateProjectionMatrix();
-    if (top) { const y = yOf(fl); camera.position.set(5.6, 12.2 + y, 11.6); orbit.target.set(5.6, y, 5.4); if (innerWidth < innerHeight) camera.position.set(5.6, 22 + y, 16); orbit.update(); }
+    topView(top); scene.background = null; orbit.enabled = top; camera.near = top ? .5 : pl.out ? .07 : .04; camera.updateProjectionMatrix();
+    if (top) topCam();
     ui(); hint(HINT[m], m === 'walk' ? 9000 : 5000);
   });
 }
@@ -267,11 +306,11 @@ document.addEventListener('pointerlockchange', () => { const on = document.point
 const jy = $('joy'); const jm = e => { const r = jy.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); joy.x = x / l; joy.y = y / l; $('knob').style.transform = `translate(${joy.x * 34}px,${joy.y * 34}px)`; };
 jy.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { jy.setPointerCapture(e.pointerId); } catch {} jm(e); }); jy.addEventListener('pointermove', e => { if (e.pointerId === joy.id) jm(e); });
 for (const t of ['pointerup', 'pointercancel']) jy.addEventListener(t, () => { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; });
-$('mWalk').onclick = () => mode !== 'walk' && setMode('walk'); $('mPano').onclick = () => mode !== 'pano' && setMode('pano'); $('mTop').onclick = () => mode !== 'top' && setMode('top'); $('f0').onclick = () => goFloor(0); $('f1').onclick = () => goFloor(1); $('fm').onclick = () => goFloor(-1);
+$('mWalk').onclick = () => mode !== 'walk' && setMode('walk'); $('mPano').onclick = () => mode !== 'pano' && setMode('pano'); $('mTop').onclick = () => mode !== 'top' && setMode('top'); $('f0').onclick = () => goFloor(0); $('f1').onclick = () => goFloor(1); $('fm').onclick = () => goFloor(-1); $('fv').onclick = () => goFloor(2);
 for (const r of ROOMS) { const b = document.createElement('button'); b.textContent = r.n; b.dataset.k = r.id; b.onclick = () => { if (mode === 'pano') setMode('pano', r.id); else if (mode === 'top') { place(r.id); setMode('walk'); } else fade(() => place(r.id)); b.blur(); }; $('rooms').append(b); }
 
 /* ---------- mapka ---------- */
-const mp = $('map'), mg = mp.getContext('2d'), MS = 492 / 1476, bgs = [0, 1, -1].reduce((o, i) => (o[i] = mkMap(), o), {});
+const mp = $('map'), mg = mp.getContext('2d'), MS = 492 / 1476, bgs = [0, 1, -1, 2].reduce((o, i) => (o[i] = mkMap(), o), {});
 function mkMap() { const c = document.createElement('canvas'); c.width = 492; c.height = 471; return c; }
 const mx = p => (p - 200) * MS, my = p => (p - 280) * MS;
 { const g = bgs[0].getContext('2d'), R = (r, c) => { g.fillStyle = c; g.fillRect(mx(r[0]), my(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS); };
@@ -287,12 +326,17 @@ const mx = p => (p - 200) * MS, my = p => (p - 280) * MS;
 { const g = bgs[-1].getContext('2d'), R = (r, c) => { g.fillStyle = c; g.fillRect(mx(r[0]), my(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS); };
   R([233, 310, 1380, 1045], '#fffaf2'); R([1380, 995, 1641, 1418], '#fffaf2'); for (const r of LOWF) R(r, '#dccbb5'); g.strokeStyle = '#a88f74'; for (const s of L.steps) if (s[5] < 0 && s[2] - s[0] > 20) g.strokeRect(mx(s[0]), my(s[1]), (s[2] - s[0]) * MS, (s[3] - s[1]) * MS);
   for (const s of L.solids3) if (s[4] === 0) R(s, s[5] > 1.2 ? '#4d382b' : '#a9c7d6'); R([1340, 597, 1370, 709], '#a88f74'); }
-function drawMap() {
-  mg.clearRect(0, 0, 492, 471); mg.drawImage(bgs[fl] || bgs[0], 0, 0); const k = mode === 'pano' ? PANO[panoK] : null, x = mx((k ? k[0] : pl.x) * S + 233), y = my((k ? k[2] : pl.z) * S + 310), yaw = mode === 'pano' ? look.yaw : pl.yaw;
+{ const g = bgs[2].getContext('2d'), v = view(2), R = (r, c) => { g.fillStyle = c; g.fillRect((r[0] - v.x) * v.s, (r[1] - v.y) * v.s, (r[2] - r[0]) * v.s, (r[3] - r[1]) * v.s); };
+  R([-900, -900, 4000, 4000], '#dfe6cc'); R([-320, -300, 2300, 2060], '#cddab0'); R([-900, 2230, 4000, 3000], '#c9c5bf'); for (const r of [[1380, 300, 1770, 1012], [1380, 1655, 1560, 2215], [1539, 1440, 1770, 1800], [1662, 1012, 1770, 1264]]) R(r, '#ece6da');
+  R([-250, 360, 195, 445], '#8ea566'); R([1640, 480, 1960, 860], '#a9be7c'); R([1561, 1810, 1690, 2052], '#c9826b'); R([1400, 300, 1600, 770], '#b9b2a8'); R([214, 291, 1399, 1674], '#8a6f58'); R([1380, 976, 1660, 1437], '#8a6f58'); R([1380, 1418, 1540, 1655], '#fffaf2');
+  g.strokeStyle = '#7a5a48'; g.lineWidth = 2.5; g.strokeRect((-320 - v.x) * v.s, (-300 - v.y) * v.s, 2620 * v.s, 2360 * v.s); R([1384, 2040, 1558, 2085], '#ece6da'); }
+function view(f) { return f === 2 ? { s: 492 / 2900, x: -450, y: -340 } : { s: MS, x: 200, y: 280 }; }
+function drawMap() { const v = view(fl);
+  mg.clearRect(0, 0, 492, 471); mg.drawImage(bgs[fl] || bgs[0], 0, 0); const k = mode === 'pano' ? PANO[panoK] : null, x = Math.min(478, Math.max(14, (PX(k ? k[0] : pl.x) - v.x) * v.s)), y = Math.min(457, Math.max(14, (PY(k ? k[2] : pl.z) - v.y) * v.s)), yaw = mode === 'pano' ? look.yaw : pl.yaw;
   mg.save(); mg.translate(x, y); mg.rotate(-yaw); mg.fillStyle = 'rgba(197,110,46,.28)'; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 62, -Math.PI / 2 - .6, -Math.PI / 2 + .6); mg.fill(); mg.restore();
   mg.fillStyle = '#c0561f'; mg.strokeStyle = '#fff'; mg.lineWidth = 4; mg.beginPath(); mg.arc(x, y, 11, 0, 7); mg.fill(); mg.stroke();
 }
-mp.addEventListener('click', e => { const r = mp.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 1476 + 200, py = (e.clientY - r.top) / r.height * 1413 + 280, k = roomAt(px, py, fl), y = yOf(fl); if (mode === 'pano') return setMode('pano', k); fade(() => { const x = X(px), z = Z(py); if (free(x, z, y) && ground(x, z, y) === y) { pl.x = x; pl.z = z; pl.y = pl.eyeY = y; } else { const a = pl.yaw; place(k); if (cur === k) pl.yaw = a; } }); });
+mp.addEventListener('click', e => { const r = mp.getBoundingClientRect(), v = view(fl), px = (e.clientX - r.left) / r.width * 492 / v.s + v.x, py = (e.clientY - r.top) / r.height * 471 / v.s + v.y; if (fl === 2 && pl.out) pl.y = -1; const k = roomAt(px, py, fl), y = fl === 2 ? level(px, py) : yOf(fl); if (mode === 'pano') return setMode('pano', k); fade(() => { const x = X(px), z = Z(py); if (free(x, z, y) && ground(x, z, y) === y) { pl.x = x; pl.z = z; pl.y = pl.eyeY = y; } else { const a = pl.yaw; place(k); if (cur === k) pl.yaw = a; } }); });
 
 /* ---------- slučka ---------- */
 let last = performance.now(), time = 0; const v3 = new THREE.Vector3(); let slow = 0, frames = 0;
@@ -302,8 +346,8 @@ function tick() {
     const tn = (keys.tr || 0) - (keys.tl || 0); pl.yaw -= tn * dt * 1.9;
     let f = (keys.f || 0) - (keys.b || 0) - joy.y, s = (keys.r || 0) - (keys.l || 0) + joy.x; const l = Math.max(1, Math.hypot(f, s)), sp = (keys.run ? 2.9 : 1.55) / l, a = pl.yaw;
     const tx = (-Math.sin(a) * f + Math.cos(a) * s) * sp, tz = (-Math.cos(a) * f - Math.sin(a) * s) * sp, q = 1 - Math.exp(-dt * 11); pl.vx += (tx - pl.vx) * q; pl.vz += (tz - pl.vz) * q;
-    if (Math.hypot(pl.vx, pl.vz) > .01) move(pl.vx * dt, pl.vz * dt);
-    pl.eyeY = (pl.eyeY ?? 0) + (pl.y - (pl.eyeY ?? 0)) * (1 - Math.exp(-dt * 9)); camera.position.set(pl.x, pl.eyeY + pl.eye, pl.z); camera.rotation.set(pl.pitch, pl.yaw, 0); setRoom(roomAt(pl.x * S + 233, pl.z * S + 310, pl.y > 2.2 ? 1 : pl.y < -1.2 ? -1 : 0));
+    if (!busy && Math.hypot(pl.vx, pl.vz) > .01) { move(pl.vx * dt, pl.vz * dt); const d = doorAt(pl.vx, pl.vz); if (d) { busy = true; fade(() => pass(d)).finally(() => busy = false); } } sight();
+    pl.eyeY = (pl.eyeY ?? 0) + (pl.y - (pl.eyeY ?? 0)) * (1 - Math.exp(-dt * 9)); camera.position.set(pl.x, pl.eyeY + pl.eye, pl.z); camera.rotation.set(pl.pitch, pl.yaw, 0); setRoom(roomAt(pl.x * S + 233, pl.z * S + 310, pl.out ? 2 : pl.y > 2.2 ? 1 : pl.y < -1.2 ? -1 : 0));
   } else if (mode === 'pano') { const tn = (keys.tr || keys.r || 0) - (keys.tl || keys.l || 0); look.yaw -= tn * dt * 1.6; camera.rotation.set(look.pitch, look.yaw, 0); }
   else orbit.update();
   for (const o of mirrors) { const r = o.userData.r; if (!r) continue; const d = v3.copy(camera.position).sub(r.userData.c); const on = mode === 'walk' && d.length() < 6 && d.dot(r.userData.n) > .02; r.visible = on; }
@@ -312,8 +356,8 @@ function tick() {
   if (++frames > 40 && mode === 'walk' && !document.hidden && dt0 < .5) { slow += (dt0 > .034 ? 1 : -1); slow = Math.max(0, slow); if (slow > 45 && maxDpr > 1) { maxDpr = Math.max(1, maxDpr - .35); slow = 0; frames = 0; resize(); } }
 }
 load().then(() => {
-  orbit = new OrbitControls(camera, cv); orbit.enabled = false; orbit.enableDamping = true; orbit.maxPolarAngle = 1.35; orbit.minDistance = 3; orbit.maxDistance = 32;
+  orbit = new OrbitControls(camera, cv); orbit.enabled = false; orbit.enableDamping = true; orbit.maxPolarAngle = 1.35; orbit.minDistance = 3; orbit.maxDistance = 45;
   panoDome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), skyMat(null, false)); panoDome.frustumCulled = false; panoDome.visible = false; scene.add(panoDome);
-  place('liv'); ui(); hint(HINT.walk, 10000); renderer.setAnimationLoop(tick); $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 650);
-  window.__dom = { pl, place, setMode, goFloor, free, ground, move, renderer, camera, look, get mode() { return mode; } };
+  house.traverse(o => { if (o.userData.top === 'okno') panes.push(o); }); place('von'); setRoom('von'); topView(false); ui(); hint(HINT.walk, 9000); setTimeout(() => mode === 'walk' && pl.out && hint('Dnu aj von sa ide cez dvere: stačí do nich vkročiť', 7000), 9500); renderer.setAnimationLoop(tick); $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 650);
+  window.__dom = { pl, place, setMode, goFloor, free, ground, move, doorAt, pass, level, renderer, camera, look, get mode() { return mode; } };
 }).catch(e => { console.error(e); fail('Dom sa nepodarilo načítať. Skontrolujte pripojenie a otvorte stránku znova.'); });

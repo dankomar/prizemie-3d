@@ -1,4 +1,4 @@
-# Dom – 3D prechádzka (suterén, prízemie a poschodie)
+# Dom – 3D prechádzka (okolie domu, suterén, prízemie a poschodie)
 
 Interaktívna 3D prechádzka v prehliadači: https://dankomar.github.io/prizemie-3d/
 
