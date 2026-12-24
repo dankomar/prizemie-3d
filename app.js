@@ -26,9 +26,9 @@ const ROOMS = [
   { id: 'ukup', n: 'Horná kúpeľňa', a: '7,9 m²', at: [600, 1420, -120], f: 1 },
   { id: 'ubed', n: 'Horná spálňa', a: '11,2 m²', at: [1160, 1470, -72], f: 1 },
   { id: 'usat', n: 'Šatník', a: '1,9 m²', at: [1266, 1318, 172], pano: 'ubed', f: 1, py: 60 },
-  { id: 'psol', n: 'Spoločenská miestnosť', a: '17,8 m²', at: [735, 800, -48], f: -1, py: -60 },
-  { id: 'pkuc', n: 'Letná kuchynka', a: '17,7 m²', at: [870, 745, 42], f: -1, py: 40 },
-  { id: 'pkup', n: 'Kúpeľka', a: '2,9 m²', at: [1188, 812, 145, -.3], f: -1, py: 140 },
+  { id: 'psol', n: 'Spoločenská miestnosť', a: '14,7 m²', at: [690, 725, -38], f: -1, py: -15 },
+  { id: 'pkuc', n: 'Letná kuchynka', a: '20,9 m²', at: [880, 540, 150], f: -1, py: 165 },
+  { id: 'pkup', n: 'Kúpeľka', a: '2,9 m²', at: [422, 812, -145, -.3], f: -1, py: -140 },
 ];
 const RECT = { 0: { wc: [[538, 1468, 657, 1606]], stair: [[283, 1045, 900, 1157], [283, 1157, 545, 1263]], ...Object.fromEntries(Object.entries(L.rooms).map(([k, r]) => [k, [r]])) },
   1: { ...L.rooms2, ubed: [L.rooms2.ubed[0]], usat: [L.rooms2.ubed[1]] }, [-1]: L.rooms3 };
@@ -121,7 +121,7 @@ async function load() {
     else if ((m = f.match(/^env_(\w+)\.jpg$/))) jobs.push(envMap(m[1], pm).then(t => env[m[1]] = t));
   }
   add(tex, 'flame', 'flame.jpg'); let sky; jobs.push(image('sky.jpg').then(im => { sky = new THREE.Texture(im); sky.needsUpdate = true; sky.generateMipmaps = false; sky.minFilter = THREE.LinearFilter; }));
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup, gub, glo, gku; jobs.push(grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g), grab('zmeny.glb').then(b => gl.parseAsync(b, '')).then(g => gub = g), grab('lower.glb').then(b => gl.parseAsync(b, '')).then(g => glo = g), grab('suteren.glb').then(b => gl.parseAsync(b, '')).then(g => gku = g));
+  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup, gub, glo; jobs.push(grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g), grab('zmeny.glb').then(b => gl.parseAsync(b, '')).then(g => gub = g), grab('lower.glb').then(b => gl.parseAsync(b, '')).then(g => glo = g));
   await Promise.all(jobs); $('msg').textContent = 'Pripravujem miestnosti…'; await new Promise(r => setTimeout(r, 30));
   for (const k in L.rooms) { const r = L.rooms[k]; probes[k] = { b0: new THREE.Vector3(X(r[0]), 0, Z(r[1])), b1: new THREE.Vector3(X(r[2]), H, Z(r[3])), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
   for (const k in L.rooms2) { const q = L.rooms2[k], m = (i, f) => f(...q.map(r => r[i])); probes[k] = { b0: new THREE.Vector3(X(m(0, Math.min)), FL2, Z(m(1, Math.min))), b1: new THREE.Vector3(X(m(2, Math.max)), TOP2, Z(m(3, Math.max))), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
@@ -150,7 +150,7 @@ async function load() {
     if (name !== 'cap') m.clippingPlanes = topMode;
     return cache[key] = m;
   }
-  house = new THREE.Group(); const parts = [gltf.scene, gup.scene, gub.scene, glo.scene, gku.scene]; house.add(...parts); const list = []; house.traverse(o => o.isMesh && list.push(o));
+  house = new THREE.Group(); const parts = [gltf.scene, gup.scene, gub.scene, glo.scene]; house.add(...parts); const list = []; house.traverse(o => o.isMesh && list.push(o));
   for (const o of list) {
     const name = o.material.name.replace(/\.\d+$/, ''), nm = (o.parent && !parts.includes(o.parent) && !/^fx_/.test(o.name) ? o.parent.name : o.name), fx = nm.match(/^fx_[a-zA-Z]+_([a-z]+)/), room = fx ? fx[1] : nm.replace(/_\d+$/, '');
     o.material = material(name, room); o.matrixAutoUpdate = false; o.updateMatrix();
@@ -193,9 +193,9 @@ const F = (x1, y1, x2, y2, a = 0, b = 2) => obs.push([X(x1), Z(y1), X(x2), Z(y2)
  [283, 1393, 384, 1594], [283, 1296, 360, 1379], [410, 1281, 534, 1340], [607, 1508, 669, 1546], [653, 1468, 669, 1606], [558, 1281, 563, 1381], [540, 1597, 612, 1606],
  [756, 1281, 989, 1535], [694, 1281, 750, 1334], [994, 1281, 1050, 1334], [926, 1590, 1044, 1606], [1091, 1281, 1096, 1381], [1217, 1394, 1224, 1492], [1299, 1281, 1330, 1606], [1240, 1530, 1330, 1606]].forEach(a => F(...a, FL2, FL2 + 2));
 // suterén: linka, stôl, dvere, kúpeľka, kachľovec, sauna, výčap
-const LOWF = [[821, 360, 893, 438], [893, 360, 1330, 438], [910, 823, 1000, 913], [929, 768, 981, 821], [929, 916, 981, 968], [855, 842, 907, 894], [1003, 842, 1055, 894], [1113, 881, 1226, 995], [1258, 912, 1298, 995], [1228, 982, 1330, 995], [1113, 795, 1165, 869],
-  [512, 764, 630, 880], [627, 765, 666, 880], [283, 795, 500, 995], [373, 366, 433, 568], [283, 370, 322, 562], [436, 377, 478, 555], [540, 382, 744, 568]];
-LOWF.concat([[1235, 690, 1240, 775], [682, 610, 781, 616], [1330, 597, 1380, 709]]).forEach(a => F(...a, FB, FB + 2));
+const LOWF = [[819, 879, 935, 995], [932, 880, 978, 995], [978, 917, 1330, 995], [936, 360, 1224, 466], [1018, 503, 1142, 568], [387, 881, 500, 995], [315, 912, 355, 995], [283, 982, 385, 995], [448, 795, 500, 869],
+  [566, 806, 614, 854], [644, 360, 781, 603], [373, 366, 433, 568], [283, 370, 322, 562], [436, 377, 478, 555]];
+LOWF.concat([[300, 690, 305, 775], [682, 610, 781, 616], [1330, 597, 1380, 709]]).forEach(a => F(...a, FB, FB + 2));
 const steps = L.steps.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4], s[5]]);
 const well = [[507, 890, 781, 995], [676, 833, 781, 890]].map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]);
 const well2 = L.well2.map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]), inside = [X(270), Z(345), X(1345), Z(1610)];
