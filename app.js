@@ -24,11 +24,11 @@ const ROOMS = [
   { id: 'uizb', n: 'Ľavá izba', a: '20,4 m²', at: [735, 895, -42], f: 1 },
   { id: 'uhal', n: 'Horná chodba', a: '11,6 m²', at: [1265, 1165, -90], f: 1 },
   { id: 'ukup', n: 'Horná kúpeľňa', a: '7,9 m²', at: [600, 1420, -120], f: 1 },
-  { id: 'ukuc', n: 'Horná kuchyňa', a: '11,2 m²', at: [1150, 1420, -100], f: 1 },
-  { id: 'uspa', n: 'Špajza', a: '1,9 m²', at: [1262, 1342, 90], pano: 'ukuc', py: 62, f: 1 },
+  { id: 'ubed', n: 'Horná spálňa', a: '11,2 m²', at: [1160, 1470, -72], f: 1 },
+  { id: 'usat', n: 'Šatník', a: '1,9 m²', at: [1266, 1318, 172], pano: 'ubed', f: 1, py: 60 },
 ];
 const RECT = [{ wc: [[538, 1468, 657, 1606]], stair: [[283, 1045, 900, 1157], [283, 1157, 545, 1263]], ...Object.fromEntries(Object.entries(L.rooms).map(([k, r]) => [k, [r]])) },
-  { ...L.rooms2, ukuc: [L.rooms2.ukuc[0]], uspa: [L.rooms2.ukuc[1]] }];
+  { ...L.rooms2, ubed: [L.rooms2.ubed[0]], usat: [L.rooms2.ubed[1]] }];
 const roomAt = (px, py, f) => {
   const d = k => Math.min(...RECT[f][k].map(r => Math.max(r[0] - px, px - r[2], 0) + Math.max(r[1] - py, py - r[3], 0)));
   return Object.keys(RECT[f]).reduce((b, k) => d(k) < d(b) ? k : b);
@@ -118,7 +118,7 @@ async function load() {
     else if ((m = f.match(/^env_(\w+)\.jpg$/))) jobs.push(envMap(m[1], pm).then(t => env[m[1]] = t));
   }
   add(tex, 'flame', 'flame.jpg'); let sky; jobs.push(image('sky.jpg').then(im => { sky = new THREE.Texture(im); sky.needsUpdate = true; sky.generateMipmaps = false; sky.minFilter = THREE.LinearFilter; }));
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup; jobs.push(grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g));
+  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup, gub; jobs.push(grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g), grab('zmeny.glb').then(b => gl.parseAsync(b, '')).then(g => gub = g));
   await Promise.all(jobs); $('msg').textContent = 'Pripravujem miestnosti…'; await new Promise(r => setTimeout(r, 30));
   for (const k in L.rooms) { const r = L.rooms[k]; probes[k] = { b0: new THREE.Vector3(X(r[0]), 0, Z(r[1])), b1: new THREE.Vector3(X(r[2]), H, Z(r[3])), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
   for (const k in L.rooms2) { const q = L.rooms2[k], m = (i, f) => f(...q.map(r => r[i])); probes[k] = { b0: new THREE.Vector3(X(m(0, Math.min)), FL2, Z(m(1, Math.min))), b1: new THREE.Vector3(X(m(2, Math.max)), TOP2, Z(m(3, Math.max))), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
@@ -146,9 +146,9 @@ async function load() {
     if (name !== 'cap') m.clippingPlanes = topMode;
     return cache[key] = m;
   }
-  house = new THREE.Group(); house.add(gltf.scene, gup.scene); const list = []; house.traverse(o => o.isMesh && list.push(o));
+  house = new THREE.Group(); house.add(gltf.scene, gup.scene, gub.scene); const list = []; house.traverse(o => o.isMesh && list.push(o));
   for (const o of list) {
-    const name = o.material.name.replace(/\.\d+$/, ''), nm = (o.parent && o.parent !== gltf.scene && o.parent !== gup.scene && !/^fx_/.test(o.name) ? o.parent.name : o.name), fx = nm.match(/^fx_[a-zA-Z]+_([a-z]+)/), room = fx ? fx[1] : nm.replace(/_\d+$/, '');
+    const name = o.material.name.replace(/\.\d+$/, ''), nm = (o.parent && ![gltf.scene, gup.scene, gub.scene].includes(o.parent) && !/^fx_/.test(o.name) ? o.parent.name : o.name), fx = nm.match(/^fx_[a-zA-Z]+_([a-z]+)/), room = fx ? fx[1] : nm.replace(/_\d+$/, '');
     o.material = material(name, room); o.matrixAutoUpdate = false; o.updateMatrix();
     const up = room[0] === 'u'; if (up) o.userData.up = 1; else if (name === 'cap') o.userData.capG = 1; if (name === 'ceil') { o.userData.hideTop = 1; }
     if (o.material.transparent) o.renderOrder = name === 'glass' ? 3 : name === 'flame' ? 2 : 1;
@@ -180,14 +180,14 @@ const F = (x1, y1, x2, y2, a = 0, b = 2) => obs.push([X(x1), Z(y1), X(x2), Z(y2)
  [819, 372, 877, 622], [955, 384, 1330, 500], [1204, 500, 1330, 809], [1040, 570, 1150, 715], [1128, 945, 1330, 995], [819, 903, 938, 995],
  [746, 1281, 979, 1535], [684, 1281, 740, 1334], [984, 1281, 1040, 1334], [1255, 1281, 1330, 1606], [916, 1590, 1034, 1606], [1147, 1281, 1152, 1379],
  [283, 1393, 384, 1594], [283, 1296, 360, 1379], [410, 1281, 534, 1340], [596, 1508, 657, 1546], [641, 1468, 657, 1606], [643, 1281, 648, 1356], [540, 1597, 612, 1606],
- [853, 1045, 957, 1077], [1160, 1045, 1328, 1052], [1231, 1099, 1330, 1105], [538, 1154, 556, 1263, 0, 1.9], [545, 1150, 836, 1162, 0, 2.6], [430, 1150, 545, 1162, 0, 3.75],
- [1547, 1033, 1604, 1381], [1455, 1033, 1556, 1050], [1380, 1246, 1406, 1336], [1398, 1376, 1510, 1418]].forEach(a => F(...a));
+ [853, 1045, 957, 1077], [1160, 1045, 1328, 1052], [538, 1154, 556, 1263, 0, 1.9], [545, 1150, 836, 1162, 0, 2.6], [430, 1150, 545, 1162, 0, 3.75],
+ [1547, 1205, 1604, 1381], [1565, 1033, 1604, 1205], [1455, 1033, 1556, 1050], [233, 1045, 296, 1263, 2, 6], [1398, 1376, 1510, 1418]].forEach(a => F(...a));
 // poschodie: zábradlie, dvere von, nábytok
 [[545, 1150, 805, 1162], [791, 1045, 805, 1162], [1330, 1049, 1380, 1124], [1318, 1140, 1330, 1245], [985, 1045, 1033, 1092],
  [1072, 525, 1338, 757], [1275, 455, 1338, 510], [1275, 737, 1338, 792], [820, 658, 990, 777], [1260, 844, 1338, 995], [820, 500, 870, 627], [819, 351, 957, 428], [890, 430, 940, 490], [1282, 358, 1332, 410], [976, 351, 1180, 372], [1172, 895, 1181, 995],
  [283, 527, 543, 653], [283, 659, 336, 710], [285, 915, 512, 995], [704, 395, 781, 545], [651, 440, 704, 500], [742, 580, 781, 780], [448, 360, 616, 370], [683, 940, 781, 947],
  [283, 1393, 384, 1594], [283, 1296, 360, 1379], [410, 1281, 534, 1340], [607, 1508, 669, 1546], [653, 1468, 669, 1606], [558, 1281, 563, 1381], [540, 1597, 612, 1606],
- [687, 1281, 768, 1606], [860, 1432, 1000, 1520], [868, 1384, 924, 1436], [936, 1384, 992, 1436], [868, 1514, 924, 1568], [936, 1514, 992, 1568], [1090, 1590, 1210, 1606], [1091, 1281, 1096, 1381], [1217, 1394, 1224, 1492], [1294, 1281, 1330, 1606]].forEach(a => F(...a, FL2, FL2 + 2));
+ [756, 1281, 989, 1535], [694, 1281, 750, 1334], [994, 1281, 1050, 1334], [926, 1590, 1044, 1606], [1091, 1281, 1096, 1381], [1217, 1394, 1224, 1492], [1299, 1281, 1330, 1606], [1240, 1530, 1330, 1606]].forEach(a => F(...a, FL2, FL2 + 2));
 const steps = L.steps.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4], s[5]]);
 const well = [[507, 890, 781, 995], [676, 833, 781, 890]].map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]);
 const well2 = L.well2.map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]), inside = [X(270), Z(345), X(1345), Z(1610)];
@@ -266,14 +266,14 @@ const mp = $('map'), mg = mp.getContext('2d'), MS = 492 / 1476, bgs = [0, 1].map
 const mx = p => (p - 200) * MS, my = p => (p - 280) * MS;
 { const g = bgs[0].getContext('2d'), R = (r, c) => { g.fillStyle = c; g.fillRect(mx(r[0]), my(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS); };
   for (const k in L.rooms) R(L.rooms[k], '#fffaf2'); R([233, 310, 1380, 1655], '#fffaf2'); R([1330, 995, 1641, 1418], '#fffaf2');
-  g.fillStyle = '#d9c9b4'; for (const r of [[283, 360, 358, 995], [507, 516, 619, 790], [819, 372, 875, 622], [955, 384, 1330, 500], [1204, 500, 1330, 808], [1040, 570, 1150, 715], [1128, 945, 1330, 995], [819, 915, 920, 995], [750, 1283, 975, 1531], [1255, 1281, 1330, 1606], [283, 1393, 383, 1593], [1549, 1033, 1604, 1381]]) R(r, '#dccbb5');
+  g.fillStyle = '#d9c9b4'; for (const r of [[283, 360, 358, 995], [507, 516, 619, 790], [819, 372, 875, 622], [955, 384, 1330, 500], [1204, 500, 1330, 808], [1040, 570, 1150, 715], [1128, 945, 1330, 995], [819, 915, 920, 995], [750, 1283, 975, 1531], [1255, 1281, 1330, 1606], [283, 1393, 383, 1593], [1549, 1205, 1604, 1381], [1567, 1033, 1604, 1205]]) R(r, '#dccbb5');
   for (const s of L.steps) { g.strokeStyle = '#a88f74'; g.strokeRect(mx(s[0]), my(s[1]), (s[2] - s[0]) * MS, (s[3] - s[1]) * MS); }
   for (const s of L.solids) if (s[4] === 0) R(s, s[5] > 1 ? '#4d382b' : '#a9c7d6'); }
 { const g = bgs[1].getContext('2d'), R = (r, c) => { g.fillStyle = c; g.fillRect(mx(r[0]), my(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS); };
   R([1380, 995, 1641, 1418], '#e9e0d2'); R([1380, 1418, 1542, 1655], '#e9e0d2'); R([233, 310, 1380, 1655], '#fffaf2');
-  for (const r of [[1077, 527, 1336, 757], [820, 658, 990, 777], [1262, 845, 1338, 995], [820, 502, 869, 627], [820, 352, 957, 427], [285, 529, 541, 651], [285, 917, 511, 995], [704, 395, 781, 545], [743, 580, 781, 780], [283, 1393, 383, 1593], [283, 1296, 358, 1379], [410, 1281, 534, 1339], [687, 1281, 765, 1606], [860, 1432, 1000, 1520], [1296, 1281, 1330, 1606]]) R(r, '#dccbb5');
+  for (const r of [[1077, 527, 1336, 757], [820, 658, 990, 777], [1262, 845, 1338, 995], [820, 502, 869, 627], [820, 352, 957, 427], [285, 529, 541, 651], [285, 917, 511, 995], [704, 395, 781, 545], [743, 580, 781, 780], [283, 1393, 383, 1593], [283, 1296, 358, 1379], [410, 1281, 534, 1339], [760, 1283, 985, 1531], [694, 1283, 750, 1333], [994, 1283, 1050, 1333], [1300, 1281, 1330, 1606], [1240, 1532, 1330, 1606]]) R(r, '#dccbb5');
   g.strokeStyle = '#a88f74'; for (const s of L.steps) if (s[5] > 0) g.strokeRect(mx(s[0]), my(s[1]), (s[2] - s[0]) * MS, (s[3] - s[1]) * MS); R([545, 1150, 805, 1162], '#4d382b'); R([792, 1045, 805, 1162], '#4d382b');
-  for (const s of L.solids2) if (s[4] === 0) R(s, s[5] > 1.2 || s[2] - s[0] < 40 ? '#4d382b' : '#a9c7d6'); R([1330, 1049, 1380, 1259], '#a9c7d6'); R([233, 1076, 283, 1226], '#a9c7d6'); }
+  for (const s of L.solids2) if (s[4] === 0) R(s, s[5] > 1.2 || s[2] - s[0] < 40 ? '#4d382b' : '#a9c7d6'); R([1330, 1049, 1380, 1259], '#a9c7d6'); R([233, 1070, 283, 1238], '#a9c7d6'); }
 function drawMap() {
   mg.clearRect(0, 0, 492, 471); mg.drawImage(bgs[fl] || bgs[0], 0, 0); const k = mode === 'pano' ? PANO[panoK] : null, x = mx((k ? k[0] : pl.x) * S + 233), y = my((k ? k[2] : pl.z) * S + 310), yaw = mode === 'pano' ? look.yaw : pl.yaw;
   mg.save(); mg.translate(x, y); mg.rotate(-yaw); mg.fillStyle = 'rgba(197,110,46,.28)'; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 62, -Math.PI / 2 - .6, -Math.PI / 2 + .6); mg.fill(); mg.restore();
