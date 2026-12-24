@@ -17,7 +17,7 @@ const ROOMS = [
   { id: 'bed', n: 'Spálňa', a: '13,65 m²', at: [1200, 1500, -72] },
   { id: 'zad', n: 'Zádverie', a: '5,04 m²', at: [1462, 1088, 176] },
   { id: 'hall', n: 'Chodba', a: '8,93 m²', at: [1215, 1165, -90] },
-  { id: 'bath', n: 'Kúpeľňa a WC', a: '7,8 m²', at: [530, 1572, -26, -.12], py: -60 },
+  { id: 'bath', n: 'Kúpeľňa a WC', a: '7,8 m²', at: [522, 1556, -26, -.12], py: -60 },
   { id: 'stair', n: 'Schodisko', a: '5,78 m²', at: [882, 1120, -90], py: 78 },
   { id: 'usof', n: 'Izba s posteľou Sofia', a: '19,1 m²', at: [1128, 955, -14], f: 1, py: 72 },
   { id: 'uizb', n: 'Veľká spálňa', a: '20,4 m²', at: [735, 895, -42], f: 1 },
