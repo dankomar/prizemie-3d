@@ -129,7 +129,7 @@ window.ASSETS={
  },
  "lm_ter.jpg": {
   "url": "files/lm_ter.jpg",
-  "size": 353858
+  "size": 353525
  },
  "lm_ubed.jpg": {
   "url": "files/lm_ubed.jpg",
@@ -153,7 +153,7 @@ window.ASSETS={
  },
  "lm_von.jpg": {
   "url": "files/lm_von.jpg",
-  "size": 1528185
+  "size": 1546922
  },
  "lm_zad.jpg": {
   "url": "files/lm_zad.jpg",
@@ -439,7 +439,7 @@ window.ASSETS={
  },
  "von.glb": {
   "url": "files/von.glb",
-  "size": 2284612
+  "size": 2284504
  },
  "zmeny.glb": {
   "url": "files/zmeny.glb",
