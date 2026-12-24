@@ -5,7 +5,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const A = window.ASSETS, MAT = window.MATERIALS, L = window.LAYOUT, PANO = window.PANOS;
-const $ = id => document.getElementById(id), S = L.S, H = L.H, FL2 = L.FL2, TOP2 = L.FL2 + L.H2;
+const $ = id => document.getElementById(id), S = L.S, H = L.H, FL2 = L.FL2, TOP2 = L.FL2 + L.H2, FB = L.FB, H1 = L.H1, yOf = f => f > 0 ? FL2 : f < 0 ? FB : 0; // suterén −1, prízemie 0, poschodie 1
 const X = p => (p - 233) / S, Z = p => (p - 310) / S;          // pixely pôdorysu -> metre
 const fail = m => { $('msg').textContent = m; $('load').hidden = false; $('load').style.opacity = 1; };
 const touch = matchMedia('(pointer:coarse)').matches;
@@ -21,14 +21,17 @@ const ROOMS = [
   { id: 'wc', n: 'WC', a: '1,05 m²', at: [560, 1540, 92], pano: 'bath', py: 137 },
   { id: 'stair', n: 'Schodisko', a: '5,78 m²', at: [882, 1120, -90], py: 78 },
   { id: 'usof', n: 'Izba s posteľou Sofia', a: '19,1 m²', at: [1128, 955, -14], f: 1, py: 72 },
-  { id: 'uizb', n: 'Ľavá izba', a: '20,4 m²', at: [735, 895, -42], f: 1 },
+  { id: 'uizb', n: 'Veľká spálňa', a: '20,4 m²', at: [735, 895, -42], f: 1 },
   { id: 'uhal', n: 'Horná chodba', a: '11,6 m²', at: [1265, 1165, -90], f: 1 },
   { id: 'ukup', n: 'Horná kúpeľňa', a: '7,9 m²', at: [600, 1420, -120], f: 1 },
   { id: 'ubed', n: 'Horná spálňa', a: '11,2 m²', at: [1160, 1470, -72], f: 1 },
   { id: 'usat', n: 'Šatník', a: '1,9 m²', at: [1266, 1318, 172], pano: 'ubed', f: 1, py: 60 },
+  { id: 'pkuc', n: 'Letná kuchynka', a: '14,7 m²', at: [722, 800, -52], f: -1, py: -60 },
+  { id: 'pkup', n: 'Kúpeľka', a: '2,9 m²', at: [472, 808, -150, -.38], f: -1, py: 200 },
+  { id: 'psol', n: 'Spoločenská miestnosť', a: '20,9 m²', at: [862, 800, 48], f: -1, py: 48 },
 ];
-const RECT = [{ wc: [[538, 1468, 657, 1606]], stair: [[283, 1045, 900, 1157], [283, 1157, 545, 1263]], ...Object.fromEntries(Object.entries(L.rooms).map(([k, r]) => [k, [r]])) },
-  { ...L.rooms2, ubed: [L.rooms2.ubed[0]], usat: [L.rooms2.ubed[1]] }];
+const RECT = { 0: { wc: [[538, 1468, 657, 1606]], stair: [[283, 1045, 900, 1157], [283, 1157, 545, 1263]], ...Object.fromEntries(Object.entries(L.rooms).map(([k, r]) => [k, [r]])) },
+  1: { ...L.rooms2, ubed: [L.rooms2.ubed[0]], usat: [L.rooms2.ubed[1]] }, [-1]: L.rooms3 };
 const roomAt = (px, py, f) => {
   const d = k => Math.min(...RECT[f][k].map(r => Math.max(r[0] - px, px - r[2], 0) + Math.max(r[1] - py, py - r[3], 0)));
   return Object.keys(RECT[f]).reduce((b, k) => d(k) < d(b) ? k : b);
@@ -118,11 +121,12 @@ async function load() {
     else if ((m = f.match(/^env_(\w+)\.jpg$/))) jobs.push(envMap(m[1], pm).then(t => env[m[1]] = t));
   }
   add(tex, 'flame', 'flame.jpg'); let sky; jobs.push(image('sky.jpg').then(im => { sky = new THREE.Texture(im); sky.needsUpdate = true; sky.generateMipmaps = false; sky.minFilter = THREE.LinearFilter; }));
-  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup, gub; jobs.push(grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g), grab('zmeny.glb').then(b => gl.parseAsync(b, '')).then(g => gub = g));
+  const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder); let gltf, gup, gub, glo; jobs.push(grab('house.glb').then(b => gl.parseAsync(b, '')).then(g => gltf = g), grab('upper.glb').then(b => gl.parseAsync(b, '')).then(g => gup = g), grab('zmeny.glb').then(b => gl.parseAsync(b, '')).then(g => gub = g), grab('lower.glb').then(b => gl.parseAsync(b, '')).then(g => glo = g));
   await Promise.all(jobs); $('msg').textContent = 'Pripravujem miestnosti…'; await new Promise(r => setTimeout(r, 30));
   for (const k in L.rooms) { const r = L.rooms[k]; probes[k] = { b0: new THREE.Vector3(X(r[0]), 0, Z(r[1])), b1: new THREE.Vector3(X(r[2]), H, Z(r[3])), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
   for (const k in L.rooms2) { const q = L.rooms2[k], m = (i, f) => f(...q.map(r => r[i])); probes[k] = { b0: new THREE.Vector3(X(m(0, Math.min)), FL2, Z(m(1, Math.min))), b1: new THREE.Vector3(X(m(2, Math.max)), TOP2, Z(m(3, Math.max))), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
-  probes.ext = { ...probes.hall }; probes.uext = { ...probes.uhal };
+  for (const k in L.rooms3) { const q = L.rooms3[k], m = (i, f) => f(...q.map(r => r[i])); probes[k] = { b0: new THREE.Vector3(X(m(0, Math.min)), FB, Z(m(1, Math.min))), b1: new THREE.Vector3(X(m(2, Math.max)), FB + H1, Z(m(3, Math.max))), p: new THREE.Vector3(...PANO[k]), env: env[k] }; }
+  probes.pext = { ...probes.psol }; probes.ext = { ...probes.hall }; probes.uext = { ...probes.uhal };
   const cache = {}, whiteT = new THREE.Color();
   function material(name, room) {
     const key = name + '|' + room; if (cache[key]) return cache[key]; const d = MAT[name], pr = probes[room] || probes.hall; let m;
@@ -139,18 +143,18 @@ async function load() {
     else {
       m = patch(new THREE.MeshStandardMaterial({ color: d.c, roughness: d.r, metalness: d.m || 0, envMap: pr.env, lightMap: lm[room] || null }), pr);
       if (d.t) { m.map = d.t === 'star' || d.t === 'art' || d.t === 'leaf' ? tex[d.t + 'c'] : tex[d.t + 'c']; if (!d.only) { m.normalMap = tex[d.t + 'n']; m.normalScale.set(d.n, d.n); m.roughnessMap = tex[d.t + 'r']; } }
-      if (['glass', 'tint', 'frost', 'screen', 'mirror', 'black', 'ring'].includes(name) || room === 'ext' || room === 'uext') m.lightMap = null;
+      if (['glass', 'tint', 'frost', 'screen', 'mirror', 'black', 'ring', 'brass', 'chrome', 'beer'].includes(name) || room === 'pext' || room === 'ext' || room === 'uext') m.lightMap = null;
       if (d.a) { m.transparent = true; m.opacity = name === 'glass' ? .1 : name === 'sheer' ? .88 : d.a; m.depthWrite = false; }
       if (['sheer', 'drape', 'leaf', 'frost', 'coat', 'glass', 'tint', 'duvet', 'duvetB', 'throw', 'shade'].includes(name)) m.side = THREE.DoubleSide;
     }
     if (name !== 'cap') m.clippingPlanes = topMode;
     return cache[key] = m;
   }
-  house = new THREE.Group(); house.add(gltf.scene, gup.scene, gub.scene); const list = []; house.traverse(o => o.isMesh && list.push(o));
+  house = new THREE.Group(); const parts = [gltf.scene, gup.scene, gub.scene, glo.scene]; house.add(...parts); const list = []; house.traverse(o => o.isMesh && list.push(o));
   for (const o of list) {
-    const name = o.material.name.replace(/\.\d+$/, ''), nm = (o.parent && ![gltf.scene, gup.scene, gub.scene].includes(o.parent) && !/^fx_/.test(o.name) ? o.parent.name : o.name), fx = nm.match(/^fx_[a-zA-Z]+_([a-z]+)/), room = fx ? fx[1] : nm.replace(/_\d+$/, '');
+    const name = o.material.name.replace(/\.\d+$/, ''), nm = (o.parent && !parts.includes(o.parent) && !/^fx_/.test(o.name) ? o.parent.name : o.name), fx = nm.match(/^fx_[a-zA-Z]+_([a-z]+)/), room = fx ? fx[1] : nm.replace(/_\d+$/, '');
     o.material = material(name, room); o.matrixAutoUpdate = false; o.updateMatrix();
-    const up = room[0] === 'u'; if (up) o.userData.up = 1; else if (name === 'cap') o.userData.capG = 1; if (name === 'ceil') { o.userData.hideTop = 1; }
+    o.userData.f = room[0] === 'u' ? 1 : room[0] === 'p' ? -1 : 0; o.userData.top = name; if (name === 'cap' && room[0] === 'p') { o.userData.low = 1; o.position.y -= H1 - 1.9; o.updateMatrix(); } // rez suterénom je nižšie, aby bolo vidno do sauny
     if (o.material.transparent) o.renderOrder = name === 'glass' ? 3 : name === 'flame' ? 2 : 1;
     if (name === 'mirror') mirrors.push(o);
   }
@@ -174,9 +178,9 @@ function plain(g) { // rozbalí kvantované atribúty na obyčajné float hodnot
 }
 
 /* ---------- kolízie a výšky podlahy ---------- */
-const obs = L.solids.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4], s[5] > 2.5 ? FL2 : s[5]]).concat(L.solids2.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), FL2 + s[4], s[5] > 2.5 ? 99 : FL2 + s[5]]));
+const obs = L.solids.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4], s[5] > 2.5 ? FL2 : s[5]]).concat(L.solids2.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), FL2 + s[4], s[5] > 2.5 ? 99 : FL2 + s[5]]), L.solids3.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), FB + s[4], FB + s[5]]));
 const F = (x1, y1, x2, y2, a = 0, b = 2) => obs.push([X(x1), Z(y1), X(x2), Z(y2), a, b]);
-[[283, 360, 361, 995], [507, 516, 619, 790], [464, 530, 512, 775], [614, 530, 662, 775], [540, 470, 586, 520], [540, 788, 586, 836], [507, 880, 676, 890, -3, 3], [666, 833, 676, 890, -3, 3], [666, 833, 781, 843, -3, 3], [676, 833, 781, 864, -3, 0],
+[[283, 360, 361, 995], [507, 516, 619, 790], [464, 530, 512, 775], [614, 530, 662, 775], [540, 470, 586, 520], [540, 788, 586, 836], [507, 880, 676, 890, -3, 3], [666, 833, 676, 890, -3, 3], [666, 833, 781, 843, 0, 3],
  [819, 372, 877, 622], [955, 384, 1330, 500], [1204, 500, 1330, 809], [1040, 570, 1150, 715], [1128, 945, 1330, 995], [819, 903, 938, 995],
  [746, 1281, 979, 1535], [684, 1281, 740, 1334], [984, 1281, 1040, 1334], [1255, 1281, 1330, 1606], [916, 1590, 1034, 1606], [1147, 1281, 1152, 1379],
  [283, 1393, 384, 1594], [283, 1296, 360, 1379], [410, 1281, 534, 1340], [596, 1508, 657, 1546], [641, 1468, 657, 1606], [643, 1281, 648, 1356], [540, 1597, 612, 1606],
@@ -185,16 +189,20 @@ const F = (x1, y1, x2, y2, a = 0, b = 2) => obs.push([X(x1), Z(y1), X(x2), Z(y2)
 // poschodie: zábradlie, dvere von, nábytok
 [[545, 1150, 805, 1162], [791, 1045, 805, 1162], [1330, 1049, 1380, 1124], [1318, 1140, 1330, 1245], [985, 1045, 1033, 1092],
  [1072, 525, 1338, 757], [1275, 455, 1338, 510], [1275, 737, 1338, 792], [820, 658, 990, 777], [1260, 844, 1338, 995], [820, 500, 870, 627], [819, 351, 957, 428], [890, 430, 940, 490], [1282, 358, 1332, 410], [976, 351, 1180, 372], [1172, 895, 1181, 995],
- [283, 527, 543, 653], [283, 659, 336, 710], [285, 915, 512, 995], [704, 395, 781, 545], [651, 440, 704, 500], [742, 580, 781, 780], [448, 360, 616, 370], [683, 940, 781, 947],
+ [283, 503, 543, 737], [283, 452, 336, 503], [283, 737, 336, 788], [283, 918, 678, 995], [704, 370, 781, 520], [651, 415, 704, 475], [726, 540, 781, 720], [448, 360, 616, 370], [683, 940, 781, 947],
  [283, 1393, 384, 1594], [283, 1296, 360, 1379], [410, 1281, 534, 1340], [607, 1508, 669, 1546], [653, 1468, 669, 1606], [558, 1281, 563, 1381], [540, 1597, 612, 1606],
  [756, 1281, 989, 1535], [694, 1281, 750, 1334], [994, 1281, 1050, 1334], [926, 1590, 1044, 1606], [1091, 1281, 1096, 1381], [1217, 1394, 1224, 1492], [1299, 1281, 1330, 1606], [1240, 1530, 1330, 1606]].forEach(a => F(...a, FL2, FL2 + 2));
+// suterén: linka, stôl, dvere, kúpeľka, kachľovec, sauna, výčap
+const LOWF = [[283, 360, 361, 768], [515, 447, 605, 537], [534, 392, 586, 445], [534, 540, 586, 592], [460, 466, 512, 518], [608, 466, 660, 518], [283, 881, 396, 995], [428, 912, 468, 995], [398, 982, 500, 995], [283, 795, 335, 869],
+  [819, 879, 935, 995], [932, 880, 978, 995], [1081, 795, 1330, 995], [1180, 366, 1240, 568], [1291, 370, 1330, 562], [1135, 377, 1177, 555], [862, 382, 1066, 568]];
+LOWF.concat([[487, 690, 492, 775], [682, 610, 781, 616], [1330, 597, 1380, 709]]).forEach(a => F(...a, FB, FB + 2));
 const steps = L.steps.map(s => [X(s[0]), Z(s[1]), X(s[2]), Z(s[3]), s[4], s[5]]);
 const well = [[507, 890, 781, 995], [676, 833, 781, 890]].map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]);
 const well2 = L.well2.map(r => [X(r[0]), Z(r[1]), X(r[2]), Z(r[3])]), inside = [X(270), Z(345), X(1345), Z(1610)];
 const inR = (r, x, z) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3], RAD = .17;
 const pl = { x: 0, z: 0, y: 0, eye: 1.65, yaw: 0, pitch: 0, vx: 0, vz: 0 };
 function ground(x, z, y) { // výška pod nohami, null = neprejde
-  let g = well.some(r => inR(r, x, z)) ? -9 : 0; if (y > FL2 - .25 && inR(inside, x, z) && !well2.some(r => inR(r, x, z))) return FL2;
+  let g = well.some(r => inR(r, x, z)) ? -9 : y < -1 ? FB : 0; if (y > FL2 - .25 && inR(inside, x, z) && !well2.some(r => inR(r, x, z))) return FL2;
   for (const s of steps) if (inR(s, x, z)) { if (s[5] <= y + .24) g = Math.max(g, s[5]); else if (s[4] < y + 1.5) return null; }
   return g < y - .5 ? null : g;
 }
@@ -208,7 +216,7 @@ function move(dx, dz) {
 }
 
 /* ---------- režimy ---------- */
-let mode = 'walk', fl = -1, cur = '', panoK = '', orbit, panoDome; const look = { yaw: 0, pitch: 0 };
+let mode = 'walk', fl = null, cur = '', panoK = '', orbit, panoDome; const look = { yaw: 0, pitch: 0 };
 const fade = async f => { const e = $('fade'); e.style.opacity = 1; await new Promise(r => setTimeout(r, 230)); try { await f(); } finally { e.style.opacity = 0; } };
 function hint(t, ms = 6000) { const h = $('hint'); h.textContent = t; h.style.opacity = 1; clearTimeout(hint.t); hint.t = setTimeout(() => h.style.opacity = 0, ms); }
 const HINT = { walk: touch ? 'Krúžkom vľavo chodíte, ťahaním po obraze sa rozhliadate' : 'Kliknite do obrazu a rozhliadajte sa myšou, chodí sa klávesmi W A S D', pano: 'Fotorealistický záber: ťahaním sa rozhliadate, dole vyberiete miestnosť', top: 'Ťahaním otáčate, kolieskom alebo prstami približujete' };
@@ -216,16 +224,16 @@ function ui() {
   for (const [b, m] of [['mWalk', 'walk'], ['mPano', 'pano'], ['mTop', 'top']]) $(b).setAttribute('aria-pressed', mode === m);
   $('joy').hidden = mode !== 'walk'; $('map').hidden = mode === 'top'; $('room').hidden = mode === 'top'; $('cross').style.opacity = 0;
 }
-function setFloor(f) { if (f === fl) return; fl = f; $('f0').setAttribute('aria-pressed', !f); $('f1').setAttribute('aria-pressed', !!f); for (const b of $('rooms').children) b.hidden = floorOf(b.dataset.k) !== f; $('rooms').scrollLeft = 0; }
+function setFloor(f) { if (f === fl) return; fl = f; for (const [b, i] of [['fm', -1], ['f0', 0], ['f1', 1]]) $(b).setAttribute('aria-pressed', i === f); for (const b of $('rooms').children) b.hidden = floorOf(b.dataset.k) !== f; $('rooms').scrollLeft = 0; }
 function setRoom(k) { if (k === cur) return; cur = k; setFloor(floorOf(k)); const r = ROOMS.find(r => r.id === k); $('room').children[0].textContent = r.n; $('room').children[1].textContent = r.a; for (const b of $('rooms').children) { const on = b.dataset.k === k; b.setAttribute('aria-pressed', on); if (on && b.parentNode.scrollWidth > b.parentNode.clientWidth) b.parentNode.scrollTo({ left: b.offsetLeft - innerWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' }); } }
-function place(k) { const a = ROOMS.find(r => r.id === k).at; pl.x = X(a[0]); pl.z = Z(a[1]); pl.y = floorOf(k) * FL2; pl.eyeY = pl.y; pl.yaw = -a[2] * Math.PI / 180; pl.pitch = -.06; }
+function place(k) { const a = ROOMS.find(r => r.id === k).at; pl.x = X(a[0]); pl.z = Z(a[1]); pl.y = yOf(floorOf(k)); pl.eyeY = pl.y; pl.yaw = -a[2] * Math.PI / 180; pl.pitch = a[3] ?? -.06; }
 function topView(top) { // rez podlažím: na prízemí sa skryje celé poschodie, na poschodí rez nad prízemím
-  clip.constant = fl ? TOP2 - .02 : H - .02;
-  house.traverse(o => { const u = o.userData; if (u.hideTop || u.up || u.capG) o.visible = !top || !(u.hideTop && (u.up ? 1 : !fl)) && !(u.up && !fl) && !(u.capG && fl); });
+  clip.constant = (fl > 0 ? TOP2 : fl < 0 ? FB + 1.9 : H) - .02;
+  house.traverse(o => { const u = o.userData; if (u.top) o.visible = !top || u.f <= fl && !(u.top === 'ceil' && u.f === fl) && !(u.top === 'cap' && u.f < fl); if (u.low) o.visible = top && fl < 0; });
 }
 async function goFloor(f) {
-  if (f === fl) return; if (mode === 'top') return fade(() => { setRoom(f ? 'uhal' : 'liv'); place(cur); topView(true); orbit.target.y = f * FL2; orbit.update(); });
-  const k = f ? 'uhal' : 'hall'; if (mode === 'pano') return setMode('pano', k); fade(() => place(k));
+  if (f === fl) return; if (mode === 'top') return fade(() => { setRoom(['pkuc', 'liv', 'uhal'][f + 1]); place(cur); topView(true); camera.position.y += yOf(f) - orbit.target.y; orbit.target.y = yOf(f); orbit.update(); });
+  const k = ['pkuc', 'hall', 'uhal'][f + 1]; if (mode === 'pano') return setMode('pano', k); fade(() => place(k));
 }
 async function setMode(m, k) {
   if (document.pointerLockElement) document.exitPointerLock();
@@ -235,10 +243,10 @@ async function setMode(m, k) {
       if (key !== panoK) { const im = await image('pano_' + key + '.jpg'), t = new THREE.Texture(im); t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; if (panoDome.material.uniforms.t.value) panoDome.material.uniforms.t.value.dispose(); panoDome.material.uniforms.t.value = t; panoK = key; }
       if (mode !== 'pano') { look.yaw = pl.yaw; look.pitch = 0; } if (k) { look.yaw = -(want.py ?? want.at[2]) * Math.PI / 180; look.pitch = -.05; } setRoom(want.id);
     }
-    if (mode === 'pano' && m === 'walk' && cur) { const p = PANO[ROOMS.find(r => r.id === cur).pano || cur]; if (cur === 'stair') place('stair'); else { const y = floorOf(cur) * FL2; if (free(p[0], p[2], y)) { pl.x = p[0]; pl.z = p[2]; pl.y = pl.eyeY = y; } else place(cur); } pl.yaw = look.yaw; pl.pitch = look.pitch; }
+    if (mode === 'pano' && m === 'walk' && cur) { const p = PANO[ROOMS.find(r => r.id === cur).pano || cur]; if (cur === 'stair') place('stair'); else { const y = yOf(floorOf(cur)); if (free(p[0], p[2], y)) { pl.x = p[0]; pl.z = p[2]; pl.y = pl.eyeY = y; } else place(cur); } pl.yaw = look.yaw; pl.pitch = look.pitch; }
     mode = m; const top = m === 'top'; house.visible = m !== 'pano'; skyDome.visible = m === 'walk'; panoDome.visible = m === 'pano'; topMode.length = 0; if (top) topMode.push(clip);
     topView(top); scene.background = top ? new THREE.Color('#d9cfc2') : null; orbit.enabled = top; camera.near = top ? .5 : .04; camera.updateProjectionMatrix();
-    if (top) { const y = fl * FL2; camera.position.set(5.6, 12.2 + y, 11.6); orbit.target.set(5.6, y, 5.4); if (innerWidth < innerHeight) camera.position.set(5.6, 22 + y, 16); orbit.update(); }
+    if (top) { const y = yOf(fl); camera.position.set(5.6, 12.2 + y, 11.6); orbit.target.set(5.6, y, 5.4); if (innerWidth < innerHeight) camera.position.set(5.6, 22 + y, 16); orbit.update(); }
     ui(); hint(HINT[m], m === 'walk' ? 9000 : 5000);
   });
 }
@@ -258,28 +266,32 @@ document.addEventListener('pointerlockchange', () => { const on = document.point
 const jy = $('joy'); const jm = e => { const r = jy.getBoundingClientRect(); let x = (e.clientX - r.left) / r.width * 2 - 1, y = (e.clientY - r.top) / r.height * 2 - 1; const l = Math.max(1, Math.hypot(x, y)); joy.x = x / l; joy.y = y / l; $('knob').style.transform = `translate(${joy.x * 34}px,${joy.y * 34}px)`; };
 jy.addEventListener('pointerdown', e => { joy.id = e.pointerId; try { jy.setPointerCapture(e.pointerId); } catch {} jm(e); }); jy.addEventListener('pointermove', e => { if (e.pointerId === joy.id) jm(e); });
 for (const t of ['pointerup', 'pointercancel']) jy.addEventListener(t, () => { joy.id = null; joy.x = joy.y = 0; $('knob').style.transform = ''; });
-$('mWalk').onclick = () => mode !== 'walk' && setMode('walk'); $('mPano').onclick = () => mode !== 'pano' && setMode('pano'); $('mTop').onclick = () => mode !== 'top' && setMode('top'); $('f0').onclick = () => goFloor(0); $('f1').onclick = () => goFloor(1);
+$('mWalk').onclick = () => mode !== 'walk' && setMode('walk'); $('mPano').onclick = () => mode !== 'pano' && setMode('pano'); $('mTop').onclick = () => mode !== 'top' && setMode('top'); $('f0').onclick = () => goFloor(0); $('f1').onclick = () => goFloor(1); $('fm').onclick = () => goFloor(-1);
 for (const r of ROOMS) { const b = document.createElement('button'); b.textContent = r.n; b.dataset.k = r.id; b.onclick = () => { if (mode === 'pano') setMode('pano', r.id); else if (mode === 'top') { place(r.id); setMode('walk'); } else fade(() => place(r.id)); b.blur(); }; $('rooms').append(b); }
 
 /* ---------- mapka ---------- */
-const mp = $('map'), mg = mp.getContext('2d'), MS = 492 / 1476, bgs = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = 492; c.height = 471; return c; });
+const mp = $('map'), mg = mp.getContext('2d'), MS = 492 / 1476, bgs = [0, 1, -1].reduce((o, i) => (o[i] = mkMap(), o), {});
+function mkMap() { const c = document.createElement('canvas'); c.width = 492; c.height = 471; return c; }
 const mx = p => (p - 200) * MS, my = p => (p - 280) * MS;
 { const g = bgs[0].getContext('2d'), R = (r, c) => { g.fillStyle = c; g.fillRect(mx(r[0]), my(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS); };
   for (const k in L.rooms) R(L.rooms[k], '#fffaf2'); R([233, 310, 1380, 1655], '#fffaf2'); R([1330, 995, 1641, 1418], '#fffaf2');
   g.fillStyle = '#d9c9b4'; for (const r of [[283, 360, 358, 995], [507, 516, 619, 790], [819, 372, 875, 622], [955, 384, 1330, 500], [1204, 500, 1330, 808], [1040, 570, 1150, 715], [1128, 945, 1330, 995], [819, 915, 920, 995], [750, 1283, 975, 1531], [1255, 1281, 1330, 1606], [283, 1393, 383, 1593], [1549, 1205, 1604, 1381], [1567, 1033, 1604, 1205]]) R(r, '#dccbb5');
-  for (const s of L.steps) { g.strokeStyle = '#a88f74'; g.strokeRect(mx(s[0]), my(s[1]), (s[2] - s[0]) * MS, (s[3] - s[1]) * MS); }
+  for (const s of L.steps) if (s[2] - s[0] > 20) { g.strokeStyle = '#a88f74'; g.strokeRect(mx(s[0]), my(s[1]), (s[2] - s[0]) * MS, (s[3] - s[1]) * MS); }
   for (const s of L.solids) if (s[4] === 0) R(s, s[5] > 1 ? '#4d382b' : '#a9c7d6'); }
 { const g = bgs[1].getContext('2d'), R = (r, c) => { g.fillStyle = c; g.fillRect(mx(r[0]), my(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS); };
   R([1380, 995, 1641, 1418], '#e9e0d2'); R([1380, 1418, 1542, 1655], '#e9e0d2'); R([233, 310, 1380, 1655], '#fffaf2');
-  for (const r of [[1077, 527, 1336, 757], [820, 658, 990, 777], [1262, 845, 1338, 995], [820, 502, 869, 627], [820, 352, 957, 427], [285, 529, 541, 651], [285, 917, 511, 995], [704, 395, 781, 545], [743, 580, 781, 780], [283, 1393, 383, 1593], [283, 1296, 358, 1379], [410, 1281, 534, 1339], [760, 1283, 985, 1531], [694, 1283, 750, 1333], [994, 1283, 1050, 1333], [1300, 1281, 1330, 1606], [1240, 1532, 1330, 1606]]) R(r, '#dccbb5');
+  for (const r of [[1077, 527, 1336, 757], [820, 658, 990, 777], [1262, 845, 1338, 995], [820, 502, 869, 627], [820, 352, 957, 427], [285, 507, 541, 733], [285, 920, 676, 995], [704, 370, 781, 520], [728, 543, 781, 717], [283, 1393, 383, 1593], [283, 1296, 358, 1379], [410, 1281, 534, 1339], [760, 1283, 985, 1531], [694, 1283, 750, 1333], [994, 1283, 1050, 1333], [1300, 1281, 1330, 1606], [1240, 1532, 1330, 1606]]) R(r, '#dccbb5');
   g.strokeStyle = '#a88f74'; for (const s of L.steps) if (s[5] > 0) g.strokeRect(mx(s[0]), my(s[1]), (s[2] - s[0]) * MS, (s[3] - s[1]) * MS); R([545, 1150, 805, 1162], '#4d382b'); R([792, 1045, 805, 1162], '#4d382b');
   for (const s of L.solids2) if (s[4] === 0) R(s, s[5] > 1.2 || s[2] - s[0] < 40 ? '#4d382b' : '#a9c7d6'); R([1330, 1049, 1380, 1259], '#a9c7d6'); R([233, 1070, 283, 1238], '#a9c7d6'); }
+{ const g = bgs[-1].getContext('2d'), R = (r, c) => { g.fillStyle = c; g.fillRect(mx(r[0]), my(r[1]), (r[2] - r[0]) * MS, (r[3] - r[1]) * MS); };
+  R([233, 310, 1380, 1045], '#fffaf2'); for (const r of LOWF) R(r, '#dccbb5'); g.strokeStyle = '#a88f74'; for (const s of L.steps) if (s[5] < 0 && s[2] - s[0] > 20) g.strokeRect(mx(s[0]), my(s[1]), (s[2] - s[0]) * MS, (s[3] - s[1]) * MS);
+  for (const s of L.solids3) if (s[4] === 0) R(s, s[5] > 1.2 ? '#4d382b' : '#a9c7d6'); R([1340, 597, 1370, 709], '#a88f74'); }
 function drawMap() {
   mg.clearRect(0, 0, 492, 471); mg.drawImage(bgs[fl] || bgs[0], 0, 0); const k = mode === 'pano' ? PANO[panoK] : null, x = mx((k ? k[0] : pl.x) * S + 233), y = my((k ? k[2] : pl.z) * S + 310), yaw = mode === 'pano' ? look.yaw : pl.yaw;
   mg.save(); mg.translate(x, y); mg.rotate(-yaw); mg.fillStyle = 'rgba(197,110,46,.28)'; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 62, -Math.PI / 2 - .6, -Math.PI / 2 + .6); mg.fill(); mg.restore();
   mg.fillStyle = '#c0561f'; mg.strokeStyle = '#fff'; mg.lineWidth = 4; mg.beginPath(); mg.arc(x, y, 11, 0, 7); mg.fill(); mg.stroke();
 }
-mp.addEventListener('click', e => { const r = mp.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 1476 + 200, py = (e.clientY - r.top) / r.height * 1413 + 280, k = roomAt(px, py, fl), y = fl * FL2; if (mode === 'pano') return setMode('pano', k); fade(() => { const x = X(px), z = Z(py); if (free(x, z, y) && ground(x, z, y) === y) { pl.x = x; pl.z = z; pl.y = pl.eyeY = y; } else { const a = pl.yaw; place(k); if (cur === k) pl.yaw = a; } }); });
+mp.addEventListener('click', e => { const r = mp.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 1476 + 200, py = (e.clientY - r.top) / r.height * 1413 + 280, k = roomAt(px, py, fl), y = yOf(fl); if (mode === 'pano') return setMode('pano', k); fade(() => { const x = X(px), z = Z(py); if (free(x, z, y) && ground(x, z, y) === y) { pl.x = x; pl.z = z; pl.y = pl.eyeY = y; } else { const a = pl.yaw; place(k); if (cur === k) pl.yaw = a; } }); });
 
 /* ---------- slučka ---------- */
 let last = performance.now(), time = 0; const v3 = new THREE.Vector3(); let slow = 0, frames = 0;
@@ -290,7 +302,7 @@ function tick() {
     let f = (keys.f || 0) - (keys.b || 0) - joy.y, s = (keys.r || 0) - (keys.l || 0) + joy.x; const l = Math.max(1, Math.hypot(f, s)), sp = (keys.run ? 2.9 : 1.55) / l, a = pl.yaw;
     const tx = (-Math.sin(a) * f + Math.cos(a) * s) * sp, tz = (-Math.cos(a) * f - Math.sin(a) * s) * sp, q = 1 - Math.exp(-dt * 11); pl.vx += (tx - pl.vx) * q; pl.vz += (tz - pl.vz) * q;
     if (Math.hypot(pl.vx, pl.vz) > .01) move(pl.vx * dt, pl.vz * dt);
-    pl.eyeY = (pl.eyeY ?? 0) + (pl.y - (pl.eyeY ?? 0)) * (1 - Math.exp(-dt * 9)); camera.position.set(pl.x, pl.eyeY + pl.eye, pl.z); camera.rotation.set(pl.pitch, pl.yaw, 0); setRoom(roomAt(pl.x * S + 233, pl.z * S + 310, pl.y > 2.2 ? 1 : 0));
+    pl.eyeY = (pl.eyeY ?? 0) + (pl.y - (pl.eyeY ?? 0)) * (1 - Math.exp(-dt * 9)); camera.position.set(pl.x, pl.eyeY + pl.eye, pl.z); camera.rotation.set(pl.pitch, pl.yaw, 0); setRoom(roomAt(pl.x * S + 233, pl.z * S + 310, pl.y > 2.2 ? 1 : pl.y < -1.2 ? -1 : 0));
   } else if (mode === 'pano') { const tn = (keys.tr || keys.r || 0) - (keys.tl || keys.l || 0); look.yaw -= tn * dt * 1.6; camera.rotation.set(look.pitch, look.yaw, 0); }
   else orbit.update();
   for (const o of mirrors) { const r = o.userData.r; if (!r) continue; const d = v3.copy(camera.position).sub(r.userData.c); const on = mode === 'walk' && d.length() < 6 && d.dot(r.userData.n) > .02; r.visible = on; }
