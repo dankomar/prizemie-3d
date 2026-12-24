@@ -1,4 +1,4 @@
-# Prízemie – 3D prechádzka
+# Dom – 3D prechádzka (prízemie a poschodie)
 
 Interaktívna 3D prechádzka v prehliadači: https://dankomar.github.io/prizemie-3d/
 

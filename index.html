@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="sk"><head><meta charset="utf-8">
-<title>Prízemie – 3D prechádzka</title>
+<title>Dom – 3D prechádzka</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <style>
@@ -12,6 +12,7 @@ canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-acti
 #room{left:calc(14px + var(--l));top:calc(14px + var(--t));padding:8px 14px;pointer-events:none}
 #room b{display:block;font-size:18px;line-height:1.2}#room span{font-size:14px;opacity:.75}
 #map{right:calc(14px + var(--r));top:calc(14px + var(--t));width:164px;height:157px;cursor:pointer;padding:0}
+#floors{left:calc(14px + var(--l));top:calc(78px + var(--t));display:flex;flex-direction:column;padding:3px;gap:2px}#floors button{text-align:left}
 #modes{left:50%;transform:translateX(-50%);top:calc(14px + var(--t));display:flex;padding:3px;gap:2px}
 #rooms{position:fixed;left:0;right:0;bottom:calc(12px + var(--b));display:flex;gap:6px;overflow-x:auto;padding:0 calc(14px + var(--r)) 0 calc(14px + var(--l));scrollbar-width:none;justify-content:safe center}
 button{font:inherit;font-size:15px;color:inherit;background:none;border:0;border-radius:9px;min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
@@ -35,12 +36,13 @@ button:hover{background:rgba(255,255,255,.7)}button[aria-pressed=true],#rooms bu
 <div id="cross"></div>
 <div id="room" class="p" aria-live="polite"><b></b><span></span></div>
 <div id="modes" class="p"><button id="mWalk" aria-pressed="true">Prechádzka</button><button id="mPano" aria-pressed="false">360° záber</button><button id="mTop" aria-pressed="false">Zhora</button></div>
-<canvas id="map" class="p" width="492" height="471" aria-label="Mapka prízemia, ťuknutím sa presuniete"></canvas>
+<canvas id="map" class="p" width="492" height="471" aria-label="Mapka podlažia, ťuknutím sa presuniete"></canvas>
+<div id="floors" class="p"><button id="f1" aria-pressed="false">Poschodie</button><button id="f0" aria-pressed="true">Prízemie</button></div>
 <div id="joy" class="p"><div id="knob"></div></div>
 <div id="hint" class="p"></div>
 <div id="rooms"></div>
 <div id="fade"></div>
-<div id="load"><h1>Prízemie</h1><p id="msg">Načítavam dom…</p><i><b id="prog"></b></i></div>
+<div id="load"><h1>Dom v 3D</h1><p id="msg">Načítavam dom…</p><i><b id="prog"></b></i></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
 <script src="data.js"></script>
 <script type="module" src="app.js"></script>
