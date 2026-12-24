@@ -13,7 +13,7 @@ const touch = matchMedia('(pointer:coarse)').matches;
 /* ---------- miestnosti: štart [x, z v px pôdorysu, smer pohľadu v stupňoch (0 = sever, 90 = východ)] ---------- */
 const ROOMS = [
   { id: 'liv', n: 'Obývačka', a: '20,91 m²', at: [1180, 905, -18] },
-  { id: 'kit', n: 'Kuchyňa', a: '20,40 m²', at: [425, 940, 22] },
+  { id: 'kit', n: 'Kuchyňa', a: '20,40 m²', at: [425, 940, 22], py: -105 },
   { id: 'bed', n: 'Spálňa', a: '13,65 m²', at: [1200, 1500, -72] },
   { id: 'zad', n: 'Zádverie', a: '5,04 m²', at: [1462, 1088, 176] },
   { id: 'hall', n: 'Chodba', a: '8,93 m²', at: [1215, 1165, -90] },

@@ -13,23 +13,23 @@ window.ASSETS={
  },
  "env_kit.jpg": {
   "url": "files/env_kit.jpg",
-  "size": 14642
+  "size": 14988
  },
  "env_liv.jpg": {
   "url": "files/env_liv.jpg",
-  "size": 13761
+  "size": 14039
  },
  "env_pkuc.jpg": {
   "url": "files/env_pkuc.jpg",
-  "size": 13617
+  "size": 13783
  },
  "env_pkup.jpg": {
   "url": "files/env_pkup.jpg",
-  "size": 14328
+  "size": 14617
  },
  "env_psol.jpg": {
   "url": "files/env_psol.jpg",
-  "size": 15568
+  "size": 15753
  },
  "env_stair.jpg": {
   "url": "files/env_stair.jpg",
@@ -41,7 +41,7 @@ window.ASSETS={
  },
  "env_uhal.jpg": {
   "url": "files/env_uhal.jpg",
-  "size": 13309
+  "size": 13584
  },
  "env_uizb.jpg": {
   "url": "files/env_uizb.jpg",
@@ -53,7 +53,7 @@ window.ASSETS={
  },
  "env_usof.jpg": {
   "url": "files/env_usof.jpg",
-  "size": 15989
+  "size": 16024
  },
  "env_zad.jpg": {
   "url": "files/env_zad.jpg",
@@ -152,27 +152,27 @@ window.ASSETS={
  },
  "pano_kit.jpg": {
   "url": "files/pano_kit.jpg",
-  "size": 39790,
+  "size": 431636,
   "lazy": 1
  },
  "pano_liv.jpg": {
   "url": "files/pano_liv.jpg",
-  "size": 38789,
+  "size": 480654,
   "lazy": 1
  },
  "pano_pkuc.jpg": {
   "url": "files/pano_pkuc.jpg",
-  "size": 29923,
+  "size": 304803,
   "lazy": 1
  },
  "pano_pkup.jpg": {
   "url": "files/pano_pkup.jpg",
-  "size": 41857,
+  "size": 401096,
   "lazy": 1
  },
  "pano_psol.jpg": {
   "url": "files/pano_psol.jpg",
-  "size": 36545,
+  "size": 362351,
   "lazy": 1
  },
  "pano_stair.jpg": {
@@ -187,7 +187,7 @@ window.ASSETS={
  },
  "pano_uhal.jpg": {
   "url": "files/pano_uhal.jpg",
-  "size": 33983,
+  "size": 464622,
   "lazy": 1
  },
  "pano_uizb.jpg": {
@@ -202,7 +202,7 @@ window.ASSETS={
  },
  "pano_usof.jpg": {
   "url": "files/pano_usof.jpg",
-  "size": 386046,
+  "size": 387238,
   "lazy": 1
  },
  "pano_zad.jpg": {
