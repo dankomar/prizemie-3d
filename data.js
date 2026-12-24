@@ -119,7 +119,7 @@ window.ASSETS={
  },
  "pano_hall.jpg": {
   "url": "files/pano_hall.jpg",
-  "size": 42620,
+  "size": 535191,
   "lazy": 1
  },
  "pano_kit.jpg": {
@@ -134,12 +134,12 @@ window.ASSETS={
  },
  "pano_stair.jpg": {
   "url": "files/pano_stair.jpg",
-  "size": 28077,
+  "size": 304453,
   "lazy": 1
  },
  "pano_ubed.jpg": {
   "url": "files/pano_ubed.jpg",
-  "size": 35657,
+  "size": 415609,
   "lazy": 1
  },
  "pano_uhal.jpg": {
@@ -164,7 +164,7 @@ window.ASSETS={
  },
  "pano_zad.jpg": {
   "url": "files/pano_zad.jpg",
-  "size": 40540,
+  "size": 472867,
   "lazy": 1
  },
  "sky.jpg": {
